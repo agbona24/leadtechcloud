@@ -32,10 +32,23 @@ Then check the connection. This places no orders:
 php artisan resellerspanel:check
 ```
 
+## Upload to Hepsia
+
+No SSH or Composer is needed on the server. Run `bin/package` on your computer to build `dist/leadtechcloud-hepsia.zip`, then:
+
+1. In Hepsia, set PHP to 8.3 or newer.
+2. Upload and extract the zip somewhere outside your website folder.
+3. Put `leadtechcloud-app` **next to** your domain's folder, never inside it. It holds your password.
+4. Move everything inside `website-files`, including the hidden `.htaccess`, into your domain's folder. Remove any default `index.html`.
+5. Open your domain. If something is missing, the page says what.
+6. Edit `leadtechcloud-app/.env` with the settings above. Set `APP_URL` to `https://your-domain` once SSL works.
+
+The zip contains a private key, so don't share it. For later versions run `bin/package --update`, which leaves out your `.env`, orders database and logs. If an update adds a database migration, run `php artisan migrate --force` in `leadtechcloud-app`.
+
 ## Go live
 
 1. Set `APP_ENV=production`, `APP_DEBUG=false` and `APP_URL=https://your-domain`. The domain must be the one registered in your ResellersPanel API settings.
-2. Point the web server at the `public/` folder, and run `php artisan migrate --force`.
+2. If you did not use the Hepsia package, point the web server at the `public/` folder and run `php artisan migrate --force`.
 3. Place an order with `RESELLERSPANEL_TEST_MODE=true`. It should reach the 2Checkout demo page.
 4. Set `RESELLERSPANEL_TEST_MODE=false`, check that the expected payment methods appear at checkout, and place one real order.
 5. If the site sits behind a proxy such as Cloudflare, configure Laravel's trusted proxies in `bootstrap/app.php`. ResellersPanel receives each customer's IP address for fraud checks.

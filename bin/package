@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Build a zip for hosting without SSH or Composer, such as Hepsia.
+# Usage: bin/package [--update]   (--update leaves out .env and the database)
+# Packages the last commit, so commit your changes first.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+name=leadtechcloud-hepsia; [ "${1:-}" = "--update" ] && name=leadtechcloud-hepsia-update
+work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+app="$work/leadtechcloud-app"; web="$work/website-files"
+mkdir -p "$app" "$web" dist
+git archive HEAD | tar -x -C "$app"
+cp .env.example "$app/.env"
+(
+  cd "$app"
+  sed -i -E 's/^APP_ENV=.*/APP_ENV=production/; s/^APP_DEBUG=.*/APP_DEBUG=false/; s#^APP_URL=.*#APP_URL=http://your-domain.com#; s/^(SESSION_DRIVER|CACHE_STORE)=.*/\1=file/; s/^LOG_LEVEL=.*/LOG_LEVEL=warning/' .env
+  touch database/database.sqlite
+  composer install --no-dev --optimize-autoloader --no-interaction --quiet
+  php artisan key:generate --force --quiet
+  php artisan migrate --force --quiet
+  rm -f storage/logs/*.log
+)
+mv "$app"/public/* "$app"/public/.htaccess "$web/"
+cp "$app/deploy/index.php" "$web/index.php"
+rm -rf "$app"/{public,tests,deploy,bin,phpunit.xml,.gitattributes,.editorconfig}
+printf 'Require all denied\n' > "$app/.htaccess"
+[ "${1:-}" = "--update" ] && rm -rf "$app/.env" "$app/database/database.sqlite" "$app/storage"
+rm -f "dist/$name.zip"
+(cd "$work" && zip -qr "$OLDPWD/dist/$name.zip" leadtechcloud-app website-files)
+ls -lh "dist/$name.zip"
