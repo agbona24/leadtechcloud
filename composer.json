@@ -2,7 +2,7 @@
     "$schema": "https://getcomposer.org/schema.json",
     "name": "agbona24/leadtechcloud",
     "type": "project",
-    "description": "LeadTech Cloud hosting and domain store, connected to ResellersPanel.",
+    "description": "Lead Tech Cloud hosting and domain store, connected to ResellersPanel.",
     "keywords": [
         "laravel",
         "framework"

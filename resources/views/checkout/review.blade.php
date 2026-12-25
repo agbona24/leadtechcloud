@@ -1,8 +1,8 @@
 @extends('layout')
-@section('title', 'Payment')
+@section('title', 'Review your order')
 @section('content')
 <section class="band">
-  <h1>Review and pay</h1>
+  <h1>Review your order</h1>
   @if (session('error'))<p class="alert" role="alert">{{ session('error') }}</p>@endif
   <div class="split">
     <div>
@@ -14,20 +14,20 @@
       </section>
       <form class="fields" method="post" action="{{ route('checkout.pay') }}">
         @csrf
-        <fieldset>
-          <legend>How would you like to pay?</legend>
-          @forelse ($methods as $m)
-          <label class="check pay"><input type="radio" name="payment_method" value="{{ $m['name'] }}" @checked(old('payment_method') === $m['name'] || (! old('payment_method') && $loop->first))> <span>{{ $m['title'] }}@if ($m['tax'])<small>{{ $m['tax'] }}</small>@endif</span></label>
-          @empty
-          <p class="alert">No payment methods are available for your country right now. Please try again later.</p>
-          @endforelse
-          @error('payment_method')<em>{{ $message }}</em>@enderror
-        </fieldset>
+        <p>
+          @if ($cart['due_now'] == 0)
+          You don't pay anything today. Some features are limited during the free trial. You can pay at any time in your control panel to keep the hosting and unlock everything.
+          @elseif ($cart['due_now'] < $cart['total'])
+          Your hosting starts with a free trial. You pay for your domains after you place the order.
+          @else
+          You pay after you place the order.
+          @endif
+        </p>
         <div>
-          <label class="check"><input type="checkbox" name="terms" value="1"> <span>I agree to the <a href="{{ route('legal', 'terms-of-service') }}" target="_blank">terms of service</a>, <a href="{{ route('legal', 'acceptable-use') }}" target="_blank">acceptable use policy</a>, <a href="{{ route('legal', 'refund-policy') }}" target="_blank">cancellation and refund policy</a>, <a href="{{ route('legal', 'privacy-policy') }}" target="_blank">privacy policy</a>@if ($cart['domains']) and <a href="{{ route('legal', 'domain-agreement') }}" target="_blank">domain registration agreement</a>@endif.</span></label>
+          <label class="check"><input type="checkbox" name="terms" value="1"> <span>I agree to the <a href="{{ route('legal', 'terms-of-service') }}" target="_blank">terms of service</a>, <a href="{{ route('legal', 'acceptable-use') }}" target="_blank">acceptable use policy</a>, <a href="{{ route('legal', 'refund-policy') }}" target="_blank">cancellation and refund policy</a>, <a href="{{ route('legal', 'privacy-policy') }}" target="_blank">privacy policy</a>@if ($cart['domains']) and <a href="{{ route('legal', 'domain-agreement') }}" target="_blank">domain registration agreement</a>@endif. My details may be stored in the server location I chose.</span></label>
           @error('terms')<em>{{ $message }}</em>@enderror
         </div>
-        @if ($methods)<button class="btn">Go to secure payment</button>@endif
+        <button class="btn">{{ $cart['due_now'] == 0 ? 'Start free trial' : 'Place order' }}</button>
       </form>
     </div>
     <div>@include('partials.summary')</div>

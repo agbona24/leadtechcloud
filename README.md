@@ -1,6 +1,6 @@
-# LeadTech Cloud
+# Lead Tech Cloud
 
-A hosting and domain store connected to the ResellersPanel API. Customers search for a domain, choose a hosting plan, and pay through ResellersPanel's billing.
+A hosting and domain store connected to the ResellersPanel API. Customers search for a domain, choose a hosting plan, and pay through ResellersPanel's billing. It replaces the ready-made ResellersPanel store, with the same plans, prices, free trial and server locations.
 
 Built with Laravel 13. Needs PHP 8.3 or newer and Composer. There is no JavaScript build step.
 
@@ -11,7 +11,7 @@ composer run setup
 php artisan serve
 ```
 
-It starts in demo mode, with sample products and no login needed.
+It starts in demo mode, with a December 2026 copy of the store's plans and some of its domains. No login is needed. Once connected, everything comes live from ResellersPanel.
 
 ## Connect your ResellersPanel store
 
@@ -20,11 +20,12 @@ Edit `.env` on the server. Never commit it or paste the password into a chat.
 | Setting | Value |
 | --- | --- |
 | `RESELLERSPANEL_DEMO` | `false` |
-| `RESELLERSPANEL_STORE_NAME` | Your store name |
+| `RESELLERSPANEL_STORE_NAME` | `leadtechcloud` |
 | `RESELLERSPANEL_PASSWORD` | Your ResellersPanel password, in single quotes if it has `#` or spaces |
-| `RESELLERSPANEL_STORE_ID` | Your store ID, if you have it |
+| `RESELLERSPANEL_STORE_ID` | `294407` |
 | `STORE_CURRENCY` | `USD`, `EUR`, `GBP`, `AUD` or `CAD` |
 | `CUSTOMER_PANEL_URL` | Where customers log in to manage their hosting |
+| `ORIGINAL_STORE_URL` | The old store, still used for VPS, semi-dedicated and dedicated servers and the contact form. Leave empty to hide those links |
 
 Then check the connection. This places no orders:
 
@@ -50,7 +51,7 @@ The zip contains a private key, so don't share it. For later versions run `bin/p
 1. Set `APP_ENV=production`, `APP_DEBUG=false` and `APP_URL=https://your-domain`. The domain must be the one registered in your ResellersPanel API settings.
 2. If you did not use the Hepsia package, point the web server at the `public/` folder and run `php artisan migrate --force`.
 3. Place an order with `RESELLERSPANEL_TEST_MODE=true`. It should reach the 2Checkout demo page.
-4. Set `RESELLERSPANEL_TEST_MODE=false`, check that the expected payment methods appear at checkout, and place one real order.
+4. Set `RESELLERSPANEL_TEST_MODE=false`, then order one free trial and one domain yourself. Check both in the Reseller Control Panel.
 5. If the site sits behind a proxy such as Cloudflare, configure Laravel's trusted proxies in `bootstrap/app.php`. ResellersPanel receives each customer's IP address for fraud checks.
 
 If you run `php artisan config:cache`, run it again after every `.env` change.
@@ -60,14 +61,15 @@ If you run `php artisan config:cache`, run it again after every `.env` change.
 - `app/ResellersPanel`: the API client, plus `DemoApi` with the sample data.
 - `app/Store/Catalog.php`: plans, prices and domain rules, read from the API.
 - `app/Store/Cart.php`: the basket. Prices are looked up again on every page.
-- `app/Store/PlaceOrder.php`: sends the order and gets the payment page.
+- `app/Store/PlaceOrder.php`: sends the order and gets the next page.
 
 Things to know:
 
-- The `orders` table records orders sent to payment. The API sends no payment confirmation, so `returned` means the customer came back, **not** that they paid. Use the Reseller Control Panel for paid orders.
-- Only the payment methods in `config/resellerspanel.php` are offered. Never add `Wallet` (it spends your balance) or `Trial` (it opens accounts without payment).
+- The `orders` table records orders accepted by ResellersPanel. The API sends no payment confirmation, so `returned` means the customer came back, **not** that they paid. Use the Reseller Control Panel for paid orders.
+- Orders use ResellersPanel's `Trial` sign-up, the default in its own order form. Hosting starts as a free trial and domains are paid for after the order. Never use `Wallet`: it pays for customers' orders from your balance.
+- The free trial length comes from each plan in ResellersPanel.
 - ResellersPanel's API terms require its company details, terms and refund policy on order pages that use its billing. Keep `partials/company.blade.php` on the checkout pages.
-- Payment methods and contact rules use commands from ResellersPanel's official order form that are missing from its PDF documentation.
+- Contact rules use a command from ResellersPanel's official order form that is missing from its PDF documentation.
 
 ## Test
 

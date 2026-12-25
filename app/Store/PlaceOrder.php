@@ -8,13 +8,13 @@ use App\ResellersPanel\ApiException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
-/** Submits the basket to ResellersPanel and returns the payment page to send the customer to. */
+/** Submits the basket to ResellersPanel and returns the page to send the customer to next. */
 class PlaceOrder
 {
     public function __construct(private Api $api, private Catalog $catalog) {}
 
     /** @return array{order: Order, url: string, method: string, fields: array<string, string>} */
-    public function __invoke(array $cart, array $customer, string $paymentMethod, string $ip): array
+    public function __invoke(array $cart, array $customer, string $ip): array
     {
         $planId = $cart['plan']['id'] ?? $this->catalog->domainPlan()['id'] ?? null;
 
@@ -23,6 +23,9 @@ class PlaceOrder
         }
 
         $test = config('resellerspanel.demo') || config('resellerspanel.test_mode');
+
+        // ResellersPanel documents "2co" as the payment method for test orders.
+        $method = config('resellerspanel.test_mode') ? '2co' : config('resellerspanel.signup_method');
 
         $order = Order::create([
             'uuid' => (string) Str::uuid(),
@@ -35,15 +38,16 @@ class PlaceOrder
             'domains' => $cart['host'] ? [$cart['host']] : array_keys($cart['domains']),
             'currency' => config('resellerspanel.currency'),
             'estimated_total' => $cart['total'],
-            'payment_method' => $paymentMethod,
+            'payment_method' => $method,
         ]);
 
         try {
-            $result = $this->api->command('order', 'create', $this->parameters($cart, $customer, $planId, $paymentMethod, $ip, $order));
-            $url = (string) ($result['redirect_url'] ?? '');
+            $result = $this->api->command('order', 'create', $this->parameters($cart, $customer, $planId, $method, $ip, $order));
+            // A free trial can finish without a page to visit.
+            $url = (string) ($result['redirect_url'] ?? '') ?: route('payment.return', $order->uuid);
 
-            if (! Str::startsWith($url, config('resellerspanel.demo') ? ['http://', 'https://'] : 'https://')) {
-                throw new ApiException('ResellersPanel did not return a payment page.');
+            if (! empty($result['redirect_url']) && ! config('resellerspanel.demo') && ! Str::startsWith($url, 'https://')) {
+                throw new ApiException('ResellersPanel returned an unsafe page address.');
             }
         } catch (ApiException $e) {
             $order->update(['status' => 'failed', 'error_code' => $e->getCode()]);
@@ -51,7 +55,7 @@ class PlaceOrder
             throw $e;
         }
 
-        $order->update(['status' => 'sent_to_payment', 'temporary_id' => $result['temporary_id'] ?? null]);
+        $order->update(['status' => 'submitted', 'temporary_id' => $result['temporary_id'] ?? null]);
 
         return [
             'order' => $order,
@@ -78,7 +82,6 @@ class PlaceOrder
             'plan' => $planId,
             'period' => $cart['plan']['months'] ?? 12,
             'price_type' => 'price',
-            // Always explicit: when omitted, ResellersPanel opens a free trial account.
             'payment_method' => $method,
             'return_url' => route('payment.return', $order->uuid),
             'cancel_url' => route('payment.cancel', $order->uuid),

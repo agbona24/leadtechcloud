@@ -9,7 +9,6 @@ use App\Store\Cart;
 use App\Store\Catalog;
 use App\Store\PlaceOrder;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 class CheckoutController extends Controller
 {
@@ -48,7 +47,6 @@ class CheckoutController extends Controller
         return view('checkout.review', [
             'cart' => $cart,
             'customer' => session('customer'),
-            'methods' => $this->catalog->paymentMethods(session('customer'), $cart['total']),
             'company' => $this->catalog->company(),
         ]);
     }
@@ -61,13 +59,10 @@ class CheckoutController extends Controller
 
         $cart = $this->cart->summary();
         $customer = session('customer');
-        $data = $request->validate([
-            'payment_method' => ['required', Rule::in(array_keys($this->catalog->paymentMethods($customer, $cart['total'])))],
-            'terms' => ['accepted'],
-        ], ['terms.accepted' => 'Agree to the terms to continue.']);
+        $request->validate(['terms' => ['accepted']], ['terms.accepted' => 'Agree to the terms to continue.']);
 
         try {
-            $payment = $placeOrder($cart, $customer, $data['payment_method'], $request->ip());
+            $payment = $placeOrder($cart, $customer, $request->ip());
         } catch (ApiException $e) {
             return redirect()->route('checkout.review')->with('error', $this->explain($e));
         }
@@ -94,7 +89,7 @@ class CheckoutController extends Controller
     {
         $order = Order::where('uuid', $uuid)->firstOrFail();
 
-        if ($order->status === 'sent_to_payment') {
+        if ($order->status === 'submitted') {
             $order->update(['status' => 'cancelled']);
         }
 
@@ -128,10 +123,9 @@ class CheckoutController extends Controller
             $code === 1032, $code === 1000 => 'That username is not available. Edit your details and choose another.',
             $code === 13, $code === 1046 => 'One of your domains has just been registered by someone else. Remove it from your basket and choose another.',
             $code === 1042 => 'The transfer code for one of your domains was not accepted. Check it with your current registrar.',
-            in_array($code, [36, 1022, 1172], true) => 'That payment method is not available for this order. Choose another one.',
             // 1001-1372 are complaints about customer or registry details, written for customers.
             $code > 1000 && $code < 1400 && $e->getMessage() !== '' => $e->getMessage(),
-            default => 'We could not start your payment. You have not been charged. Try again in a few minutes.',
+            default => 'We could not place your order. You have not been charged. Try again in a few minutes.',
         };
     }
 }

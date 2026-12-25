@@ -11,7 +11,12 @@
     <div><dt>{{ $d['name'] }}<small>{{ $d['type'] === 'transfer' ? 'Transfer' : 'Registration' }}, {{ billing_period($d['years'] * 12) }}@if ($d['plan_price']), price with hosting @endif</small></dt><dd>{{ money($d['price']) }}</dd></div>
     @if ($d['id_protect'])<div><dt>ID protection<small>{{ $d['name'] }}</small></dt><dd>{{ money($d['protect_price']) }}</dd></div>@endif
     @endforeach
+    @if ($cart['due_now'] < $cart['total'])
+    <div class="total"><dt>Due today, before tax</dt><dd>{{ money($cart['due_now']) }}</dd></div>
+    <div><dt>Due after your {{ $cart['plan']['trial_days'] }}-day free trial<small>Only if you keep the hosting</small></dt><dd>{{ money($cart['total'] - $cart['due_now']) }}</dd></div>
+    @else
     <div class="total"><dt>Total before tax</dt><dd>{{ money($cart['total']) }}</dd></div>
+    @endif
   </dl>
-  <p class="small">The payment page shows the final amount, including any tax, before you pay.</p>
+  @if ($cart['due_now'] > 0)<p class="small">You see the final amount, including any tax, before you pay.</p>@endif
 </aside>

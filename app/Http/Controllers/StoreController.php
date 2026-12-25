@@ -15,13 +15,14 @@ class StoreController extends Controller
             $catalog->warm();
             $plans = $catalog->plans();
             $tlds = $catalog->tlds();
+            $datacenters = $catalog->datacenters();
         } catch (ApiException $e) {
             // Keep the site up when ResellersPanel is unreachable.
             report($e);
-            $plans = $tlds = [];
+            $plans = $tlds = $datacenters = [];
         }
 
-        return view('home', compact('plans', 'tlds', 'catalog'));
+        return view('home', compact('plans', 'tlds', 'datacenters', 'catalog'));
     }
 
     public function legal(string $page, Catalog $catalog)

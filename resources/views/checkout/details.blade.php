@@ -73,7 +73,7 @@
         <small>Your details are stored in the location you choose.</small></div>
         @endif
       </fieldset>
-      <button class="btn">Continue to payment</button>
+      <button class="btn">Review your order</button>
     </form>
     <div>@include('partials.summary')</div>
   </div>

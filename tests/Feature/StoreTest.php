@@ -19,13 +19,13 @@ class StoreTest extends TestCase
     ];
 
     /** Records order parameters; optionally fails the order with an API error. */
-    private function spyApi(?ApiException $fail = null): object
+    private function spyApi(?ApiException $fail = null, string $redirect = 'https://pay.example.com/start'): object
     {
-        $spy = new class($fail) implements Api
+        $spy = new class($fail, $redirect) implements Api
         {
             public ?array $order = null;
 
-            public function __construct(private ?ApiException $fail) {}
+            public function __construct(private ?ApiException $fail, private string $redirect) {}
 
             public function many(array $commands): array
             {
@@ -42,7 +42,7 @@ class StoreTest extends TestCase
                     throw $this->fail;
                 }
 
-                return ['error_code' => 0, 'temporary_id' => 77, 'redirect_url' => 'https://pay.example.com/start', 'method' => 'POST',
+                return ['error_code' => 0, 'temporary_id' => 77, 'redirect_url' => $this->redirect, 'method' => 'POST',
                     'parameters' => [['key' => 'token', 'value' => '"><script>x']]];
             }
         };
@@ -56,16 +56,16 @@ class StoreTest extends TestCase
         return $this->post('/basket/domains', compact('sld', 'tld', 'type'));
     }
 
-    private function pay(string $method = 'StripeHosted', array $customer = [])
+    private function pay(array $customer = [])
     {
         $this->post('/checkout', $customer + self::CUSTOMER)->assertSessionHasNoErrors()->assertRedirect('/checkout/review');
 
-        return $this->post('/checkout/pay', ['payment_method' => $method, 'terms' => 1]);
+        return $this->post('/checkout/pay', ['terms' => 1]);
     }
 
     public function test_public_pages_load(): void
     {
-        $this->get('/')->assertOk()->assertSee('Starter')->assertDontSee('Domain Manager');
+        $this->get('/')->assertOk()->assertSee('Regular')->assertSee('$8.75')->assertSee('VPS')->assertDontSee('Domain Manager');
         $this->get('/domains')->assertOk()->assertSee('.co.uk');
         $this->get('/domains?domain=https://www.MyBiz.com/page')->assertOk()->assertSee('mybiz.com')->assertSee('Add to basket');
         $this->get('/domains?domain=taken.com')->assertSee('I own this, transfer it');
@@ -91,19 +91,19 @@ class StoreTest extends TestCase
 
     public function test_only_one_domain_gets_the_price_with_hosting(): void
     {
-        $this->post('/basket/plan', ['plan' => 9001, 'period' => 12]);
+        $this->post('/basket/plan', ['plan' => 1, 'period' => 12]);
         $this->addDomain('one');
         $this->addDomain('two');
 
-        // 48 plan + 5 with-plan domain + 14 regular domain
-        $this->get('/basket')->assertSee('$67.00');
+        // $20 with hosting + $30 regular
+        $this->get('/basket')->assertSee('$50.00');
         $this->delete('/basket/plan');
-        $this->get('/basket')->assertSee('$28.00');
+        $this->get('/basket')->assertSee('$60.00');
     }
 
     public function test_checkout_needs_a_domain_and_a_transfer_code(): void
     {
-        $this->post('/basket/plan', ['plan' => 9001, 'period' => 1]);
+        $this->post('/basket/plan', ['plan' => 1, 'period' => 12]);
         $this->get('/checkout')->assertRedirect('/basket')->assertSessionHas('error', 'Choose a domain for your hosting plan.');
 
         $this->addDomain('taken', 'com', 'transfer');
@@ -116,15 +116,15 @@ class StoreTest extends TestCase
     public function test_order_is_sent_with_the_right_parameters(): void
     {
         $api = $this->spyApi();
-        $this->post('/basket/plan', ['plan' => 9002, 'period' => 12]);
-        $this->addDomain('mybiz', 'co.uk');
+        $this->post('/basket/plan', ['plan' => 2, 'period' => 12]);
+        $this->addDomain('mybiz', 'co');
         $this->addDomain('mybiz', 'com');
         $this->patch('/basket/domains/mybiz.com', ['years' => 2, 'id_protect' => 1]);
 
         $this->pay()->assertOk()->assertSee('https://pay.example.com/start')->assertDontSee('"><script>x', false);
 
         $o = $api->order;
-        $this->assertSame([9002, 12, 'StripeHosted', 'USD', 'price', 1], [$o['plan'], $o['period'], $o['payment_method'], $o['currency'], $o['price_type'], $o['TEST_MODE']]);
+        $this->assertSame([2, 12, '2co', 'USD', 'price', 1], [$o['plan'], $o['period'], $o['payment_method'], $o['currency'], $o['price_type'], $o['TEST_MODE']]);
         $this->assertSame('com', $o['domains'][0]['tld'], 'the discounted domain goes first');
         $this->assertSame([2, 1], [$o['domains'][0]['period'], $o['domains'][0]['id_protect']]);
         $this->assertArrayNotHasKey('adminfirstname', $o['domains'][0]['contacts']);
@@ -132,7 +132,7 @@ class StoreTest extends TestCase
         $this->assertArrayNotHasKey('registrantorganizationname', $o['domains'][0]['contacts']);
 
         $order = Order::sole();
-        $this->assertSame(['sent_to_payment', '77'], [$order->status, $order->temporary_id]);
+        $this->assertSame(['submitted', '77'], [$order->status, $order->temporary_id]);
         $this->assertStringEndsWith("/checkout/return/{$order->uuid}", $o['return_url']);
     }
 
@@ -141,25 +141,38 @@ class StoreTest extends TestCase
         $api = $this->spyApi();
         $this->addDomain();
         $this->pay(customer: ['company_name' => 'Ada Ltd', 'company_owns_domains' => 1])->assertOk();
-        $this->assertSame(9004, $api->order['plan']);
+        $this->assertSame(42211, $api->order['plan']);
         $this->assertSame(1, $api->order['domains'][0]['contacts']['registrantorganizationname_acknowledged']);
 
         $this->delete('/basket/domains/mybiz.com');
-        $this->post('/basket/plan', ['plan' => 9001, 'period' => 1]);
+        $this->post('/basket/plan', ['plan' => 1, 'period' => 12]);
         $this->post('/basket/host', ['host' => 'https://www.Mine.org']);
         $this->pay()->assertOk();
         $this->assertSame([['type' => 'host', 'domain' => 'mine.org']], $api->order['domains']);
     }
 
-    public function test_wallet_and_trial_cannot_be_used(): void
+    public function test_live_hosting_orders_start_as_a_free_trial(): void
     {
-        $api = $this->spyApi();
-        $this->addDomain();
+        config(['resellerspanel.test_mode' => false]);
+        $api = $this->spyApi(redirect: '');
+        $this->post('/basket/plan', ['plan' => 1, 'period' => 12]);
+        $this->post('/basket/host', ['host' => 'mine.org']);
+        $this->post('/checkout', self::CUSTOMER);
+        $this->get('/checkout/review')->assertSee('Start free trial')->assertSee('$105.00')->assertSee("You don't pay anything today", false);
 
-        foreach (['Wallet', 'Trial', ''] as $method) {
-            $this->pay($method)->assertSessionHasErrors('payment_method');
-        }
-        $this->assertNull($api->order);
+        // The payment method is never taken from the browser.
+        $this->post('/checkout/pay', ['payment_method' => 'Wallet', 'terms' => 1])->assertOk()->assertSee('/checkout/return/'.Order::sole()->uuid);
+        $this->assertSame('Trial', $api->order['payment_method']);
+        $this->assertArrayNotHasKey('TEST_MODE', $api->order);
+    }
+
+    public function test_domains_are_due_now_and_hosting_after_the_trial(): void
+    {
+        $this->post('/basket/plan', ['plan' => 1, 'period' => 12]);
+        $this->addDomain();
+        $this->get('/basket')->assertSeeInOrder(['Due today', '$20.00', 'free trial', '$105.00']);
+        $this->delete('/basket/plan');
+        $this->get('/basket')->assertSee('$30.00')->assertDontSee('free trial');
     }
 
     public function test_registry_questions_are_required_and_checked(): void
@@ -176,7 +189,7 @@ class StoreTest extends TestCase
     {
         $this->spyApi(new ApiException('Plan disabled', 38));
         $this->addDomain();
-        $this->pay()->assertRedirect('/checkout/review')->assertSessionHas('error', 'We could not start your payment. You have not been charged. Try again in a few minutes.');
+        $this->pay()->assertRedirect('/checkout/review')->assertSessionHas('error', 'We could not place your order. You have not been charged. Try again in a few minutes.');
         $this->assertSame(38, Order::sole()->error_code);
         $this->get('/basket')->assertSee('mybiz.com');
     }

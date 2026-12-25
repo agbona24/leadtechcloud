@@ -111,31 +111,6 @@ class Catalog
             ->mapWithKeys(fn ($d) => [$d['name'] => $d['description'] ?? $d['name']])->all();
     }
 
-    /** @return array<string, array{name: string, title: string, tax: string}> */
-    public function paymentMethods(array $customer, float $amount): array
-    {
-        if (config('resellerspanel.test_mode') && ! config('resellerspanel.demo')) {
-            return ['2co' => ['name' => '2co', 'title' => 'Test payment (2Checkout demo)', 'tax' => '']];
-        }
-
-        $processors = $this->api->command('payments', 'get_payment_methods', array_filter([
-            'store_id' => config('resellerspanel.store_id'),
-            'country' => $customer['country'],
-            'state' => $customer['state'] ?? '',
-            'is_business' => empty($customer['is_business']) ? 0 : 1,
-            'currency' => config('resellerspanel.currency'),
-            'amount' => $amount,
-        ], fn ($v) => $v !== null && $v !== ''))['processors'] ?? [];
-
-        return collect($processors)
-            ->filter(fn ($p) => in_array($p['name'] ?? '', config('resellerspanel.payment_methods'), true))
-            ->mapWithKeys(fn ($p) => [$p['name'] => [
-                'name' => $p['name'],
-                'title' => strip_tags((string) ($p['title'] ?? $p['name'])),
-                'tax' => strip_tags((string) ($p['tax_text'] ?? '')),
-            ]])->all();
-    }
-
     public function company(): array
     {
         return $this->api->command('store_data', 'get_company')['company'] ?? [];
@@ -185,7 +160,7 @@ class Catalog
                     'name' => (string) $p['name'],
                     'domain_only' => ((int) ($p['flags'] ?? 0) & 1) === 1,
                     'prices' => $prices,
-                    'free_domains' => array_values(is_array($p['free_domains'] ?? null) ? $p['free_domains'] : []),
+                    'trial_days' => (int) ($p['services']['trial_period'] ?? 0),
                     'features' => $this->features($p['services'] ?? []),
                 ];
             })

@@ -2,9 +2,57 @@
 
 namespace App\ResellersPanel;
 
-/** Sample data in the shape ResellersPanel returns, so the site runs without credentials. */
+/**
+ * Preview data in the shape ResellersPanel returns, so the site runs without credentials.
+ * Plans and prices (USD) were copied from the public Lead Tech Cloud store in December 2026.
+ */
 class DemoApi implements Api
 {
+    private const REGISTER = [
+        'com' => [12 => 30, 24 => 60, 36 => 90],
+        'net' => [12 => 25, 24 => 50, 36 => 75],
+        'org' => [12 => 25, 24 => 50, 36 => 75],
+        'info' => [12 => 40, 24 => 80, 36 => 120],
+        'biz' => [12 => 21.5, 24 => 43, 36 => 64.5],
+        'us' => [12 => 20, 24 => 40, 36 => 60],
+        'uk' => [12 => 16, 24 => 12, 36 => 18],
+        'co.uk' => [12 => 16, 24 => 12, 36 => 18],
+        'eu' => [12 => 9, 24 => 18, 36 => 27],
+        'ca' => [12 => 20.5, 24 => 41, 36 => 61.5],
+        'co' => [12 => 41.5, 24 => 83, 36 => 124.5],
+        'io' => [12 => 67.99, 24 => 135.98, 36 => 203.97],
+        'ai' => [24 => 192.98, 36 => 289.47, 48 => 385.96],
+        'shop' => [12 => 42.49, 24 => 84.98, 36 => 127.47],
+        'store' => [12 => 51, 24 => 102, 36 => 153],
+        'online' => [12 => 36, 24 => 72, 36 => 108],
+        'site' => [12 => 35, 24 => 70, 36 => 105],
+        'xyz' => [12 => 17, 24 => 34, 36 => 51],
+        'co.za' => [12 => 24],
+        'de' => [12 => 13.5],
+        'fr' => [12 => 12.05],
+    ];
+
+    private const WITH_PLAN = [
+        'com' => [12 => 20, 24 => 50, 36 => 80],
+        'net' => [12 => 20, 24 => 45, 36 => 70],
+        'org' => [12 => 20, 24 => 45, 36 => 70],
+        'info' => [12 => 20.5, 24 => 60.5, 36 => 100.5],
+        'biz' => [12 => 16, 24 => 37.5, 36 => 59],
+        'us' => [12 => 9, 24 => 29, 36 => 49],
+        'uk' => [12 => 7, 24 => 23, 36 => 19],
+        'co.uk' => [12 => 7, 24 => 23, 36 => 19],
+        'eu' => [12 => 7, 24 => 16, 36 => 25],
+        'store' => [12 => 49, 24 => 100, 36 => 151],
+        'online' => [12 => 33, 24 => 69, 36 => 105],
+        'site' => [12 => 25, 24 => 60, 36 => 95],
+        'de' => [12 => 10.5],
+        'fr' => [12 => 10],
+    ];
+
+    private const NO_ID_PROTECTION = ['us', 'uk', 'co.uk', 'eu', 'ca', 'io', 'ai', 'shop', 'co.za', 'de', 'fr'];
+
+    private const NO_TRANSFER_CODE = ['uk', 'co.uk', 'shop', 'co.za'];
+
     public function many(array $commands): array
     {
         return array_map(fn ($c) => $this->respond($c[0], $c[1], $c[2] ?? []), $commands);
@@ -25,9 +73,9 @@ class DemoApi implements Api
     {
         $data = match ("$section.$command") {
             'products.get_plans' => ['plans' => $this->plans()],
-            'products.get_registerdomains' => ['registerdomains' => $this->domains(['com' => 14, 'net' => 16, 'org' => 15, 'co.uk' => 11, 'us' => 12])],
-            'products.get_domains' => ['domains' => $this->domains(['com' => 5, 'net' => 6, 'org' => 6])],
-            'products.get_id_protect' => ['id_protect' => ['id_protect' => ['prices' => $this->yearly(9, 3)]]],
+            'products.get_registerdomains' => ['registerdomains' => $this->domains(self::REGISTER)],
+            'products.get_domains' => ['domains' => $this->domains(self::WITH_PLAN)],
+            'products.get_id_protect' => ['id_protect' => ['id_protect' => ['prices' => $this->prices([12 => 7.5, 24 => 15, 36 => 22.5])]]],
             'domains.info' => ['tlds' => $this->tlds()],
             'domains.get_allowed_contacts' => ['data' => ['tlds' => ['com' => 'thin', 'net' => 'thin', 'org' => 'full', 'co.uk' => 'full', 'us' => 'full']]],
             'domains.check' => ['result' => collect($p['tlds'] ?? [])->mapWithKeys(fn ($tld) => [$tld => (int) ! in_array($p['name'], ['google', 'example', 'taken'], true)])->all()],
@@ -39,13 +87,11 @@ class DemoApi implements Api
                 ['name' => 'United States', 'iso2' => 'US'],
             ]],
             'datacenters.get_datacenters' => ['datacenters' => [
-                ['name' => 'demo_us', 'description' => 'United States (sample)', 'services' => ['shared']],
-                ['name' => 'demo_uk', 'description' => 'United Kingdom (sample)', 'services' => ['shared']],
-            ]],
-            'payments.get_payment_methods' => ['processors' => [
-                ['name' => 'StripeHosted', 'title' => 'Credit or debit card'],
-                ['name' => 'PayPalEC', 'title' => 'PayPal'],
-                ['name' => 'Wallet', 'title' => 'Wallet'],
+                ['name' => 'ukservers', 'description' => 'UK Servers/Coventry, United Kingdom', 'services' => ['shared']],
+                ['name' => 'colohouse', 'description' => 'Digital Realty/Chicago, United States', 'services' => ['shared']],
+                ['name' => 'sis_group', 'description' => 'Amaze/Sydney, Australia', 'services' => ['shared']],
+                ['name' => 'ficolo', 'description' => 'Glesys/Pori, Finland', 'services' => ['shared']],
+                ['name' => 's3c', 'description' => 'S3C/Sofia, Bulgaria', 'services' => ['shared']],
             ]],
             'store_data.get_company' => ['company' => [
                 'name' => 'Sample Provider Ltd.', 'address1' => '1 Sample Street', 'city' => 'London', 'country' => 'United Kingdom',
@@ -64,39 +110,42 @@ class DemoApi implements Api
 
     private function plans(): array
     {
-        $plan = fn (int $id, string $name, array $monthly, array $services, array $free, int $flags = 0) => [
-            'rp_product_id' => $id, 'name' => $name, 'flags' => $flags, 'periods' => array_keys($monthly),
-            'free_domains' => $free, 'services' => $services,
-            'prices' => collect($monthly)->mapWithKeys(fn ($price, $months) => ["period_$months" => ['USD' => ['price' => $price]]])->all(),
+        $plan = fn (int $id, string $name, float $year, array $services, int $flags = 0) => [
+            'rp_product_id' => $id, 'name' => $name, 'flags' => $flags, 'periods' => [12],
+            'services' => $services + ['trial_period' => $flags ? 0 : 30], 'prices' => $this->prices([12 => $year]),
+        ];
+        $services = fn (int $domains, int $mailboxes, int $databases, int $ssh) => [
+            'disk_space' => 0, 'traffic' => 0, 'domain' => $domains, 'mailbox' => $mailboxes, 'sql' => $databases, 'ssh' => $ssh,
         ];
 
         return [
-            $plan(9001, 'Starter', [1 => 5, 12 => 48], ['disk_space' => 51200000, 'traffic' => 99999, 'domain' => 1, 'mailbox' => 50, 'sql' => 5, 'ssh' => 0], ['com', 'net', 'org']),
-            $plan(9002, 'Business', [1 => 9, 12 => 84], ['disk_space' => 0, 'traffic' => 0, 'domain' => 5, 'mailbox' => 500, 'sql' => 30, 'ssh' => 0], ['com', 'net', 'org']),
-            $plan(9003, 'Enterprise', [1 => 16, 12 => 156], ['disk_space' => 0, 'traffic' => 0, 'domain' => 99999, 'mailbox' => 99999, 'sql' => 99999, 'ssh' => 1], ['com', 'net', 'org']),
-            $plan(9004, 'Domain Manager', [12 => 0], [], [], 1),
+            $plan(1, 'Regular', 105, $services(5, 500, 20, 0)),
+            $plan(2, 'Advanced', 205, $services(99999, 99999, 99999, 0)),
+            $plan(44, 'Professional', 255, $services(99999, 99999, 99999, 1)),
+            $plan(44029, 'Simple', 83, $services(1, 100, 5, 0)),
+            $plan(42211, 'Domain Manager', 0, [], 1),
         ];
     }
 
-    private function domains(array $prices): array
+    private function domains(array $products): array
     {
-        return collect($prices)->map(fn ($price, $tld) => ['name' => $tld, 'prices' => $this->yearly($price, 3)])->all();
+        return collect($products)->map(fn ($prices, $tld) => ['name' => $tld, 'prices' => $this->prices($prices)])->all();
     }
 
-    private function yearly(int $price, int $years): array
+    private function prices(array $byMonths): array
     {
-        return collect(range(1, $years))->mapWithKeys(fn ($y) => ['period_'.($y * 12) => ['USD' => ['price' => $price * $y]]])->all();
+        return collect($byMonths)->mapWithKeys(fn ($price, $months) => ["period_$months" => ['USD' => ['price' => $price]]])->all();
     }
 
     private function tlds(): array
     {
-        $tld = fn (int $idProtect, array $extra = []) => ['active' => 1, 'transfer' => 1, 'epp' => 1, 'id_protect' => $idProtect, 'extra_attributes' => $extra];
-
-        return [
-            'com' => $tld(1), 'net' => $tld(1), 'org' => $tld(1), 'co.uk' => $tld(0),
-            'us' => $tld(0, ['us_purpose' => ['name' => 'Application purpose', 'required' => 1, 'type' => 'select', 'options' => [
+        return collect(self::REGISTER)->map(fn ($prices, $tld) => [
+            'active' => 1, 'transfer' => 1,
+            'epp' => (int) ! in_array($tld, self::NO_TRANSFER_CODE, true),
+            'id_protect' => (int) ! in_array($tld, self::NO_ID_PROTECTION, true),
+            'extra_attributes' => $tld !== 'us' ? [] : ['us_purpose' => ['name' => 'Application purpose', 'required' => 1, 'type' => 'select', 'options' => [
                 'P1' => ['name' => 'For profit', 'key' => 'P1'], 'P3' => ['name' => 'Personal', 'key' => 'P3'],
-            ]]]),
-        ];
+            ]]],
+        ])->all();
     }
 }

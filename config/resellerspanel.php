@@ -17,8 +17,12 @@ return [
     'control_panel_url' => env('CUSTOMER_PANEL_URL'),
 
     /*
-     * Payment methods customers may be offered. Never add "Wallet" (it spends the
-     * reseller's own balance) or "Trial" (it opens accounts without payment).
+     * New accounts use ResellersPanel's standard "Trial" sign-up, exactly like its own
+     * order form: hosting starts as a free trial and domains are paid for straight away.
+     * Never use "Wallet" here: it would pay for customers' orders from your balance.
      */
-    'payment_methods' => ['StripeHosted', 'StripeRecurring', 'PayPalEC', 'WorldPay', 'Skrill'],
+    'signup_method' => 'Trial',
+
+    // The original ResellersPanel store, still used for products not sold here yet.
+    'original_store_url' => env('ORIGINAL_STORE_URL'),
 ];

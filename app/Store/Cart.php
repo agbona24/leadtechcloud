@@ -63,14 +63,14 @@ class Cart
     /**
      * Price the basket. Items that are no longer on sale are left out.
      *
-     * @return array{plan: ?array, host: ?string, domains: array, total: float, problem: ?string}
+     * @return array{plan: ?array, host: ?string, domains: array, total: float, due_now: float, problem: ?string}
      */
     public function summary(): array
     {
         $data = $this->data();
 
         if ($this->count() === 0) {
-            return ['plan' => null, 'host' => null, 'domains' => [], 'total' => 0.0, 'problem' => 'Your basket is empty.'];
+            return ['plan' => null, 'host' => null, 'domains' => [], 'total' => 0.0, 'due_now' => 0.0, 'problem' => 'Your basket is empty.'];
         }
 
         $plan = $data['plan'] ? ($this->catalog->plans()[$data['plan']] ?? null) : null;
@@ -95,10 +95,14 @@ class Cart
             $prices = $tld[$type];
             $special = false;
 
-            // A hosting plan brings one domain at the reduced "with plan" price.
-            if ($plan && ! $planPriceUsed && in_array($item['tld'], $plan['free_domains'], true) && $tld["with_plan_$type"] !== []) {
-                $prices = $tld["with_plan_$type"];
-                $planPriceUsed = $special = true;
+            // One domain per hosting order gets the "with plan" price, wherever that is lower.
+            if ($plan && $plan['months'] > 1 && ! $planPriceUsed) {
+                foreach ($prices as $m => $price) {
+                    if (isset($tld["with_plan_$type"][$m]) && $tld["with_plan_$type"][$m] < $price) {
+                        $prices[$m] = $tld["with_plan_$type"][$m];
+                        $planPriceUsed = $special = true;
+                    }
+                }
             }
             if ($prices === []) {
                 continue;
@@ -117,7 +121,10 @@ class Cart
             ];
         }
 
-        $total = ($plan['price'] ?? 0.0) + array_sum(array_map(fn ($d) => $d['price'] + ($d['id_protect'] ? $d['protect_price'] : 0), $domains));
+        $domainTotal = array_sum(array_map(fn ($d) => $d['price'] + ($d['id_protect'] ? $d['protect_price'] : 0), $domains));
+        $total = ($plan['price'] ?? 0.0) + $domainTotal;
+        // The free trial covers the hosting plan only.
+        $dueNow = ! empty($plan['trial_days']) ? (float) $domainTotal : $total;
         $missingEpp = collect($domains)->first(fn ($d) => $d['needs_epp'] && $d['epp'] === '');
 
         $problem = match (true) {
@@ -127,7 +134,7 @@ class Cart
             default => null,
         };
 
-        return ['plan' => $plan, 'host' => $domains ? null : $data['host'], 'domains' => $domains, 'total' => $total, 'problem' => $problem];
+        return ['plan' => $plan, 'host' => $domains ? null : $data['host'], 'domains' => $domains, 'total' => $total, 'due_now' => $dueNow, 'problem' => $problem];
     }
 
     private function data(): array
