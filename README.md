@@ -64,7 +64,7 @@ If you run `php artisan config:cache`, run it again after every `.env` change.
 - `app/Store/Cart.php`: the basket. Prices are looked up again on every page.
 - `app/Store/PlaceOrder.php`: sends the order and gets the next page.
 - `public/film` and `public/tour`: the two films on the home page as still frames, for the `day` and `night` themes, wide (`d`) and phone (`m`). `public/js/store.js` plays them as the visitor scrolls. The number of frames is set in `data-frames` in `home.blade.php`. The 3D scenes they were rendered from are in `design/film`; `pack.py` turns rendered frames into the site's files.
-- Brand colours are the variables at the top of `public/css/store.css`: `--pop` is the blue and `--brand` the orange. The films and plan pictures have their colours rendered in.
+- Brand colours are the variables at the top of `public/css/store.css` and match harzotech.com: `--brand` is the blue and `--spark` the small red accent. The films and plan pictures have their colours rendered in; after changing them, raise the `?v=` number on the picture addresses.
 - `resources/views/pages`: about, control panel, data centers, website migration, support and contact. The guarantee seals are drawn in `resources/views/components/seal.blade.php`.
 
 Things to know:

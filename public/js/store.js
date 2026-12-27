@@ -64,7 +64,7 @@ films.forEach((film) => {
       const i = queue.shift();
       if (i === undefined || frames !== mine) return;
       const img = new Image();
-      img.src = `${film.dataset.film}/${root.dataset.theme}/${set.dir}/${String(i).padStart(3, '0')}.webp`;
+      img.src = `${film.dataset.film}/${root.dataset.theme}/${set.dir}/${String(i).padStart(3, '0')}.webp?v=3`;
       img.decode().then(() => { img.ready = true; mine[i] = img; }, () => {}).finally(() => { paint(); next(); });
     };
     for (let n = 0; n < 6; n++) next();

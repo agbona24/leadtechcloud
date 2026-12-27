@@ -39,7 +39,7 @@
   <div class="tiers">
     @foreach ($plans as $plan)
     <article @class(['pick' => $plan['id'] === $suggested])>
-      <img src="{{ asset('img/plan-'.min($loop->iteration, 4).'.webp?v=2') }}" alt="" width="900" height="1000" loading="lazy">
+      <img src="{{ asset('img/plan-'.min($loop->iteration, 4).'.webp?v=3') }}" alt="" width="900" height="1000" loading="lazy">
       <h3>{{ $plan['name'] }}</h3>
       <p class="price">{{ money($catalog->monthly($plan)) }}<small> a month</small></p>
       <p class="fit">@if ($plan['id'] === $suggested)<b>Our suggestion.</b> @endif{{ $catalog->suits($plan) }}</p>
@@ -130,7 +130,7 @@
   <h2 class="big">Need more power?</h2>
   <ul class="servers">
     @foreach ($servers as $kind => $server)
-    <li class="rise"><a href="{{ route('servers', $kind) }}"><img src="{{ asset("img/{$server['image']}.webp?v=2") }}" alt="" width="900" height="760" loading="lazy"><h3>{{ $server['title'] }}</h3><p>{{ $server['line'] }}</p><p class="price"><small>From</small> {{ money($server['from']) }}<small> a month</small></p></a></li>
+    <li class="rise"><a href="{{ route('servers', $kind) }}"><img src="{{ asset("img/{$server['image']}.webp?v=3") }}" alt="" width="900" height="760" loading="lazy"><h3>{{ $server['title'] }}</h3><p>{{ $server['line'] }}</p><p class="price"><small>From</small> {{ money($server['from']) }}<small> a month</small></p></a></li>
     @endforeach
   </ul>
 </section>

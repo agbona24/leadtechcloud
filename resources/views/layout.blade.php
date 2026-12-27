@@ -21,7 +21,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="top band @yield('header')">
   <a class="logo" href="{{ route('home') }}">
-    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 25a7 7 0 0 1-.6-14A9 9 0 0 1 25.500 13.500 6 6 0 0 1 24 25z" fill="var(--logo)"/><path d="M12 14v7h7" fill="none" stroke="var(--brand)" stroke-width="3"/></svg>
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 25a7 7 0 0 1-.6-14A9 9 0 0 1 25.500 13.500 6 6 0 0 1 24 25z" fill="var(--logo)"/><path d="M12 14v7h7" fill="none" stroke="var(--spark)" stroke-width="3"/></svg>
     {{ config('app.name') }}
   </a>
   @if (config('resellerspanel.demo'))<p class="tag" title="Orders are not sent anywhere">Preview</p>
