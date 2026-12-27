@@ -57,6 +57,14 @@ The zip contains a private key, so don't share it. For later versions run `bin/p
 
 If you run `php artisan config:cache`, run it again after every `.env` change.
 
+## Change what the home page says
+
+`config/store.php` holds the plan names, the recommended plan, the extensions shown first, the "What are you building?" cards and customer reviews. Prices and limits always come from ResellersPanel.
+
+- **Plan names** are only for this site. ResellersPanel's emails and control panel keep the names set there, so rename the plans in the Reseller Control Panel too if you can.
+- **Extensions** such as `.ng` and `.com.ng` are already listed first. They appear by themselves once ResellersPanel sells them to you.
+- **Reviews** stay hidden until you add one. Add only real ones, with a link to where each was posted.
+
 ## How it fits together
 
 - `app/ResellersPanel`: the API client, plus `DemoApi` with the sample data.

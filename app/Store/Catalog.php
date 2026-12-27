@@ -72,6 +72,10 @@ class Catalog
     {
         $sites = $plan['features']['Websites'] ?? null;
 
+        if ($for = $plan['type'] === 'hosting' ? config("store.plans.{$plan['id']}.for") : null) {
+            return $for;
+        }
+
         return match (true) {
             ($plan['features']['SSH access'] ?? '') === 'Included' => 'For developers who need SSH access.',
             $sites === '1' => 'For your first website.',
@@ -79,6 +83,31 @@ class Catalog
             $sites !== null => "For a business with up to $sites websites.",
             default => 'For websites of any kind.',
         };
+    }
+
+    /** The plan to recommend: the one marked in config/store.php, or the cheapest with room for more than one website. */
+    public function recommended(array $plans): ?int
+    {
+        return collect($plans)->first(fn ($p) => config("store.plans.{$p['id']}.recommended"))['id']
+            ?? collect($plans)->first(fn ($p) => ($p['features']['Websites'] ?? '1') !== '1')['id'] ?? null;
+    }
+
+    /** The extensions people ask for most, limited to those on sale. */
+    public function popularTlds(int $limit): array
+    {
+        $tlds = $this->tlds();
+
+        return collect(config('store.popular_tlds'))->filter(fn ($t) => isset($tlds[$t]))->take($limit)
+            ->map(fn ($t) => $tlds[$t])->values()->all();
+    }
+
+    /**
+     * What each further year of a domain costs today. ResellersPanel has no separate renewal price,
+     * so this is only given when its one-year and longer prices agree with each other.
+     */
+    public static function furtherYear(array $prices): ?float
+    {
+        return isset($prices[12], $prices[24]) && abs($prices[24] - 2 * $prices[12]) < 0.01 ? $prices[12] : null;
     }
 
     /** Price per month on the shortest billing period, which is what a new customer pays first. */
@@ -161,6 +190,7 @@ class Catalog
                 'transfer' => $this->prices($product['prices_transfer'] ?? $product['prices'] ?? []),
                 'with_plan_register' => $this->prices($promo['prices_register'] ?? $promo['prices'] ?? []),
                 'with_plan_transfer' => $this->prices($promo['prices_transfer'] ?? $promo['prices'] ?? []),
+                'further_year' => self::furtherYear($register),
                 'can_transfer' => ! empty($info[$tld]['transfer']),
                 'needs_epp' => ! empty($info[$tld]['epp']),
                 'id_protect' => ! empty($info[$tld]['id_protect']),
@@ -264,7 +294,7 @@ class Catalog
                 return [
                     'id' => (int) $p['rp_product_id'],
                     'type' => $type,
-                    'name' => (string) $p['name'],
+                    'name' => ($type === 'hosting' ? config("store.plans.{$p['rp_product_id']}.name") : null) ?? (string) $p['name'],
                     'domain_only' => $type === 'hosting' && ((int) ($p['flags'] ?? 0) & 1) === 1,
                     'prices' => $this->prices($p['prices'] ?? []),
                     'trial_days' => (int) ($services['trial_period'] ?? 0),
@@ -304,12 +334,15 @@ class Catalog
                 'Managed services' => empty($s['managed_services']) ? null : 'Included',
             ],
             default => [
-                'Storage' => $has('disk_space', $size),
-                'Monthly traffic' => $has('traffic', $size),
                 'Websites' => $has('domain', $count),
+                'Storage' => $has('disk_space', $size),
+                'Bandwidth' => $has('traffic', $size),
                 'Email accounts' => $has('mailbox', $count),
                 'Databases' => $has('sql', $count),
                 'SSH access' => $has('ssh', fn ($v) => (int) $v > 0 ? 'Included' : 'Not included'),
+                // Part of every account on the hosting platform, so the API doesn't list them.
+                'SSL certificates' => 'Free',
+                'Backups' => 'Daily',
             ],
         };
 

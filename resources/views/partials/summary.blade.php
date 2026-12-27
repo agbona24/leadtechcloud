@@ -22,6 +22,11 @@
     <div class="total"><dt>Total before tax</dt><dd>{{ money($cart['total']) }}</dd></div>
     @endif
   </dl>
-  @if ($cart['due_now'] > 0)<p class="small">You see the final amount, including any tax, before you pay.</p>@endif
+  <ul class="terms">
+    @if (($cart['plan']['type'] ?? '') === 'hosting')<li>{{ $cart['plan']['name'] }} hosting renews every {{ $cart['plan']['months'] === 12 ? 'year' : billing_period($cart['plan']['months']) }}. At today's price that is {{ money($cart['plan']['price']) }}. Card and PayPal payments normally renew by themselves.</li>@endif
+    @foreach (collect($cart['domains'])->whereNotNull('further_year') as $d)<li>{{ $d['name'] }} costs {{ money($d['further_year']) }} for each further year at today's price.</li>@endforeach
+    @if (collect($cart['domains'])->contains('further_year', null))<li>Domains renew at the price on the renewal date.</li>@endif
+    <li>Tax depends on your country and isn't in these prices. You see the final amount before you pay.</li>
+  </ul>
   <div class="seals">@if (($cart['plan']['type'] ?? '') === 'hosting')<x-seal kind="money" />@endif<x-seal kind="uptime" /><x-seal kind="support" /></div>
 </aside>

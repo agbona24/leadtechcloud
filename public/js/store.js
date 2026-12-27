@@ -3,6 +3,10 @@ document.querySelectorAll('[data-nojs]').forEach((el) => { el.hidden = true; });
 document.querySelectorAll('[data-submit]').forEach((el) => el.addEventListener('change', () => el.form.requestSubmit()));
 document.querySelector('form[data-auto]')?.submit();
 
+// Close the phone menu once a link on the same page has been chosen.
+const menu = document.getElementById('menu');
+menu?.addEventListener('click', (e) => { if (e.target.closest('a') && menu.matches(':popover-open')) menu.hidePopover(); });
+
 // Day and night themes. The page head sets the theme first, so nothing flashes.
 const root = document.documentElement;
 document.querySelectorAll('[data-theme-switch]').forEach((button) => {
@@ -38,7 +42,7 @@ films.forEach((film) => {
   const chapters = [...film.querySelectorAll('[data-from]')].map((el) => ({ el, from: +el.dataset.from, to: +el.dataset.to }));
   const portrait = matchMedia('(max-aspect-ratio: 4/5)');
   const [wide, tall] = film.dataset.frames.split(',').map(Number);
-  let set; let frames = []; let drawn; let now = -1; let near = false;
+  let set; let frames = []; let drawn; let now = -1; let near = false; let more = () => {};
 
   const draw = (index) => {
     // Until the exact frame has arrived, show the nearest one that has.
@@ -56,8 +60,10 @@ films.forEach((film) => {
     set = portrait.matches ? { dir: 'm', count: tall } : { dir: 'd', count: wide };
     const mine = frames = new Array(set.count);
     drawn = null;
-    // Every 8th frame first, so the film can be scrubbed early, then the gaps.
-    const queue = [8, 4, 2, 1].flatMap((step) => [...mine.keys()].filter((i) => i % step === 0 && (step === 8 || i % (step * 2))));
+    // Every 8th frame first, so the film can be scrubbed early. The gaps wait until the visitor starts scrolling.
+    const every = (steps) => steps.flatMap((step) => [...mine.keys()].filter((i) => i % step === 0 && (step === 8 || i % (step * 2))));
+    const queue = every([8]);
+    let rest = every([4, 2, 1]);
     // Start with the frame on screen, so a change of theme shows at once.
     queue.unshift(Math.round(Math.max(0, now) * (set.count - 1)));
     const next = () => {
@@ -67,7 +73,14 @@ films.forEach((film) => {
       img.src = `${film.dataset.film}/${root.dataset.theme}/${set.dir}/${String(i).padStart(3, '0')}.webp?v=3`;
       img.decode().then(() => { img.ready = true; mine[i] = img; }, () => {}).finally(() => { paint(); next(); });
     };
-    for (let n = 0; n < 6; n++) next();
+    for (let n = 0; n < 4; n++) next();
+    more = () => {
+      if (frames !== mine || !rest.length) return;
+      queue.push(...rest);
+      rest = [];
+      for (let n = 0; n < 6; n++) next();
+    };
+    if (now > 0) more();
   };
 
   const paint = () => {
@@ -79,11 +92,18 @@ films.forEach((film) => {
       const o = Math.max(0, Math.min(1, into, out));
       el.style.opacity = o;
       el.style.visibility = o ? 'visible' : 'hidden';
-      el.style.transform = `translateY(${into < out ? (1 - o) * 50 : (o - 1) * 50}px)`;
+      // Words arrive from below and pass the camera as they leave.
+      el.style.transform = into < out ? `translateY(${(1 - o) * 70}px) scale(${0.96 + o * 0.04})` : `translateY(${(o - 1) * 90}px) scale(${1.08 - o * 0.08})`;
     });
   };
 
-  const target = () => Math.max(0, Math.min(1, -film.getBoundingClientRect().top / (film.offsetHeight - innerHeight)));
+  // The next section slides over the last screen of the film, which moves in as it is covered.
+  const target = () => {
+    const past = -film.getBoundingClientRect().top;
+    const length = film.offsetHeight - innerHeight * 2;
+    film.style.setProperty('--leave', Math.max(0, Math.min(1, (past - length) / innerHeight)).toFixed(3));
+    return Math.max(0, Math.min(1, past / length));
+  };
   let ticking = false;
   const tick = () => {
     const t = target();
@@ -93,7 +113,7 @@ films.forEach((film) => {
     ticking = now !== t;
     if (ticking) requestAnimationFrame(tick);
   };
-  const wake = () => { if (!ticking) { ticking = true; requestAnimationFrame(tick); } };
+  const wake = () => { if (scrollY > 0) more(); if (!ticking) { ticking = true; requestAnimationFrame(tick); } };
 
   const resize = () => {
     const dpr = Math.min(devicePixelRatio, 2);
@@ -119,4 +139,4 @@ films.forEach((film) => {
   addEventListener('themechange', load);
 });
 // Films make the page taller, so jump links need a second look.
-if (films.length && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+if (films.length && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' });

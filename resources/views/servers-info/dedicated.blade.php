@@ -9,7 +9,7 @@
 </section>
 <section class="band blue">
   <h2 class="big">Let us keep watch</h2>
-  <p class="lead">Add managed services in your basket when you order.</p>
+  <p class="lead">Add managed services in your cart when you order.</p>
   <x-rows :items="[
     'Monitoring and restarts' => 'We track the services on your server and step in when one stops responding.',
     'Backup space' => 'You get 50 GB on a separate backup server in the same network.',

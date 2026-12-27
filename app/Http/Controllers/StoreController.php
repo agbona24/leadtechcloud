@@ -11,10 +11,12 @@ class StoreController extends Controller
 {
     /** Server pages: heading, description and the types of plan each one lists. */
     public const SERVERS = [
+        'vps' => ['title' => 'VPS hosting', 'line' => 'Your own virtual server with full root access.', 'image' => 'vps', 'types' => ['kvm', 'openvz']],
         'semi-dedicated' => ['title' => 'Semi-dedicated servers', 'line' => 'More processing power for busy websites, with nothing to manage.', 'image' => 'semi', 'types' => ['semi']],
-        'vps' => ['title' => 'VPS', 'line' => 'Your own virtual server with full root access.', 'image' => 'vps', 'types' => ['kvm', 'openvz']],
         'dedicated' => ['title' => 'Dedicated servers', 'line' => 'A whole physical server for your business alone.', 'image' => 'dedicated', 'types' => ['dedicated']],
     ];
+
+    public const PAGES = ['about', 'control-panel', 'data-centers', 'website-migration', 'support', 'contact'];
 
     public function home(Catalog $catalog)
     {
@@ -22,11 +24,12 @@ class StoreController extends Controller
             $catalog->warm();
             $plans = $catalog->plans();
             $tlds = $catalog->tlds();
+            $popular = $catalog->popularTlds(6);
             $datacenters = $catalog->datacenters();
         } catch (ApiException $e) {
             // Keep the site up when ResellersPanel is unreachable.
             report($e);
-            $plans = $tlds = $datacenters = [];
+            $plans = $tlds = $popular = $datacenters = [];
         }
 
         try {
@@ -37,10 +40,18 @@ class StoreController extends Controller
             $servers = [];
         }
 
-        // Suggest the cheapest plan with room for more than one website.
-        $suggested = collect($plans)->first(fn ($p) => ($p['features']['Websites'] ?? '1') !== '1')['id'] ?? null;
+        $suggested = $catalog->recommended($plans);
+        $trial = collect($plans)->min('trial_days');
 
-        return view('home', compact('suggested', 'plans', 'tlds', 'datacenters', 'catalog', 'servers'));
+        return view('home', compact('suggested', 'trial', 'plans', 'tlds', 'popular', 'datacenters', 'catalog', 'servers'));
+    }
+
+    public function sitemap()
+    {
+        $urls = [route('home'), route('domains'), ...array_map(fn ($k) => route('servers', $k), array_keys(self::SERVERS)),
+            ...array_map(fn ($p) => route('page', $p), self::PAGES), ...array_map(fn ($p) => route('legal', $p), array_keys(Catalog::TERMS))];
+
+        return response()->view('sitemap', compact('urls'))->header('Content-Type', 'application/xml');
     }
 
     public function servers(string $kind, Catalog $catalog)

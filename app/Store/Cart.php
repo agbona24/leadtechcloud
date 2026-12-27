@@ -81,7 +81,7 @@ class Cart
         $data = $this->data();
 
         if ($this->count() === 0) {
-            return ['plan' => null, 'server' => null, 'host' => null, 'domains' => [], 'total' => 0.0, 'due_now' => 0.0, 'problem' => 'Your basket is empty.'];
+            return ['plan' => null, 'server' => null, 'host' => null, 'domains' => [], 'total' => 0.0, 'due_now' => 0.0, 'problem' => 'Your cart is empty.'];
         }
 
         $plan = $data['plan'] ? ($this->catalog->plans($data['type'])[$data['plan']] ?? null) : null;
@@ -126,7 +126,7 @@ class Cart
 
             $domains[$name] = [
                 'name' => $name, 'sld' => $item['sld'], 'tld' => $item['tld'], 'type' => $type,
-                'years' => intdiv($months, 12), 'price' => $prices[$months], 'prices' => $prices, 'plan_price' => $special,
+                'years' => intdiv($months, 12), 'price' => $prices[$months], 'further_year' => $tld['further_year'], 'prices' => $prices, 'plan_price' => $special,
                 'needs_epp' => $type === 'transfer' && $tld['needs_epp'], 'epp' => $item['epp'],
                 'can_protect' => $canProtect, 'id_protect' => $protect, 'protect_price' => $protection[$months] ?? 0.0,
                 'attributes' => $tld['attributes'],
@@ -140,7 +140,7 @@ class Cart
         $missingEpp = collect($domains)->first(fn ($d) => $d['needs_epp'] && $d['epp'] === '');
 
         $problem = match (true) {
-            ! $plan && ! $domains => 'The items in your basket are no longer on sale.',
+            ! $plan && ! $domains => 'The items in your cart are no longer on sale.',
             $server && $server['hostname'] === '' => 'Name your server to continue.',
             $plan && ! $server && ! $domains && ! $data['host'] => 'Choose a domain for your hosting plan.',
             (bool) $missingEpp => 'Enter the transfer code for '.($missingEpp['name'] ?? '').'.',

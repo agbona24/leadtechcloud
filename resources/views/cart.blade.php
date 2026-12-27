@@ -1,8 +1,9 @@
 @extends('layout')
-@section('title', 'Basket')
+@section('title', 'Cart')
 @section('content')
 <section class="band">
-  <h1>Your basket</h1>
+  <h1>Your cart</h1>
+  @if ($cart['plan'] || $cart['domains'])<x-path :at="0" />@endif
   @if (session('error'))<p class="alert" role="alert">{{ session('error') }}</p>@endif
   @if (session('notice'))<p class="notice" role="status">{{ session('notice') }}</p>@endif
   @if (! $cart['plan'] && ! $cart['domains'])
@@ -21,6 +22,7 @@
           <select id="period" name="period" data-submit>@foreach ($cart['plan']['prices'] as $m => $price)<option value="{{ $m }}" @selected($m === $cart['plan']['months'])>{{ billing_period($m) }}: {{ money($price) }}</option>@endforeach</select></div>
           <button class="btn ghost" data-nojs>Update</button>
         </form>
+        @if ($cart['plan']['type'] === 'hosting')<p class="small">{{ collect($cart['plan']['features'])->only('Websites', 'Storage', 'Email accounts')->map(fn ($v, $k) => "$k: ".Str::lower($v))->implode(', ') }}. Free SSL and daily backups included.</p>@endif
       </section>
       @endif
 

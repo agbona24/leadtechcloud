@@ -9,8 +9,9 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [StoreController::class, 'home'])->name('home');
 Route::get('/domains', DomainController::class)->middleware('throttle:30,1,search')->name('domains');
 Route::get('/servers/{kind}', [StoreController::class, 'servers'])->whereIn('kind', array_keys(StoreController::SERVERS))->name('servers');
+Route::get('/sitemap.xml', [StoreController::class, 'sitemap'])->name('sitemap');
 Route::get('/{page}', fn (string $page) => view("pages.$page"))
-    ->whereIn('page', ['about', 'control-panel', 'data-centers', 'website-migration', 'support', 'contact'])->name('page');
+    ->whereIn('page', StoreController::PAGES)->name('page');
 Route::get('/legal/{page}', [StoreController::class, 'legal'])->name('legal');
 
 Route::controller(CartController::class)->prefix('basket')->group(function () {

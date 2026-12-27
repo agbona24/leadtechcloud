@@ -137,7 +137,7 @@ class CheckoutController extends Controller
 
         return match (true) {
             $code === 1032, $code === 1000 => 'That username is not available. Edit your details and choose another.',
-            $code === 13, $code === 1046 => 'One of your domains has just been registered by someone else. Remove it from your basket and choose another.',
+            $code === 13, $code === 1046 => 'One of your domains has just been registered by someone else. Remove it from your cart and choose another.',
             $code === 1042 => 'The transfer code for one of your domains was not accepted. Check it with your current registrar.',
             $code === 41 => 'This server has just gone out of stock in the location you chose. Pick another location or server.',
             // 1001-1372 are complaints about customer or registry details, written for customers.

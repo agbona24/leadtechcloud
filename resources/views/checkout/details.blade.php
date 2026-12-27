@@ -4,6 +4,7 @@
 @section('content')
 <section class="band">
   <h1>Your details</h1>
+  <x-path :at="1" />
   @if ($errors->any())<p class="alert" role="alert">Some details need fixing. They are marked below.</p>@endif
   <div class="split">
     <form class="fields" method="post" action="{{ route('checkout.save') }}">

@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\ResellersPanel\Api;
 use App\ResellersPanel\ApiException;
 use App\ResellersPanel\DemoApi;
+use App\Store\Catalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -65,9 +66,9 @@ class StoreTest extends TestCase
 
     public function test_public_pages_load(): void
     {
-        $this->get('/')->assertOk()->assertSee('Regular')->assertSee('$8.75')->assertSee('VPS')->assertDontSee('Domain Manager');
+        $this->get('/')->assertOk()->assertSee('Business')->assertSee('$8.75')->assertDontSee('Regular')->assertSee('VPS')->assertDontSee('Domain Manager');
         $this->get('/domains')->assertOk()->assertSee('.co.uk');
-        $this->get('/domains?domain=https://www.MyBiz.com/page')->assertOk()->assertSee('mybiz.com')->assertSee('Add to basket');
+        $this->get('/domains?domain=https://www.MyBiz.com/page')->assertOk()->assertSee('mybiz.com')->assertSee('Add to cart');
         $this->get('/domains?domain=taken.com')->assertSee('I own this, transfer it');
         $this->get('/domains?domain=bad_name!')->assertSee('Use only letters');
         $this->get('/domains?domain[]=x')->assertOk();
@@ -75,7 +76,7 @@ class StoreTest extends TestCase
         $this->post('/checkout/return/unknown')->assertNotFound();
         $this->get('/legal/terms-of-service')->assertOk();
         $this->get('/legal/nope')->assertNotFound();
-        $this->get('/basket')->assertSee('Your basket is empty');
+        $this->get('/basket')->assertSee('Your cart is empty');
     }
 
     public function test_home_page_survives_an_api_outage(): void
@@ -86,7 +87,7 @@ class StoreTest extends TestCase
         $this->app->instance(Api::class, $down);
 
         $this->get('/')->assertOk()->assertSee('be shown right now', false);
-        $this->get('/domains')->assertStatus(503)->assertSee('Your basket is safe');
+        $this->get('/domains')->assertStatus(503)->assertSee('Your cart is safe');
     }
 
     public function test_only_one_domain_gets_the_price_with_hosting(): void
@@ -208,7 +209,7 @@ class StoreTest extends TestCase
         $this->post("/checkout/return/{$order->uuid}")->assertRedirect("/checkout/thanks/{$order->uuid}");
         $this->assertSame('returned', $order->fresh()->status);
         $this->get("/checkout/thanks/{$order->uuid}")->assertOk()->assertSee('test order');
-        $this->get('/basket')->assertSee('Your basket is empty');
+        $this->get('/basket')->assertSee('Your cart is empty');
     }
 
     public function test_searching_does_not_use_up_the_payment_limit(): void
@@ -312,6 +313,48 @@ class StoreTest extends TestCase
         });
         $this->get('/')->assertOk()->assertDontSee('Need more power?');
         $this->get('/servers/vps')->assertOk()->assertSee('None are available right now');
+    }
+
+    public function test_home_page_shows_real_prices_and_nothing_invented(): void
+    {
+        $this->get('/')->assertSeeInOrder([
+            'Everything you need to build,', 'Explore Hosting Plans', 'Find Your Domain', 'What you can count on', 'Claim your name', 'Hosting plans',
+            'Starter', '$6.92', '$83.00', 'Business', '$8.75', '$105.00 billed once a year', 'Professional', 'Enterprise', 'Why choose us?',
+            'What are you building?', 'Already hosting somewhere else?', 'Our word on it', 'Need more power?', 'Questions, answered', 'Your next big idea deserves a place online.',
+        ])
+            // $20 with hosting, then the regular $30: the difference between the one and two year prices.
+            ->assertSee('$20.00 the first year with hosting')->assertSee('$30.00 each further year')
+            // ResellersPanel doesn't sell these, and there are no reviews yet.
+            ->assertDontSee('.com.ng')->assertDontSee('What customers say');
+
+        config(['store.reviews' => [['text' => 'They moved my shop overnight.', 'name' => 'Test Person']]]);
+        $this->get('/')->assertSee('What customers say')->assertSee('They moved my shop overnight.');
+    }
+
+    public function test_further_year_price_is_only_given_when_prices_agree(): void
+    {
+        $this->assertSame(30.0, Catalog::furtherYear([12 => 30.0, 24 => 60.0]));
+        $this->assertNull(Catalog::furtherYear([12 => 16.0, 24 => 12.0]));
+        $this->assertNull(Catalog::furtherYear([24 => 192.98]));
+    }
+
+    public function test_the_cart_explains_renewals_and_tax(): void
+    {
+        $this->post('/basket/plan', ['plan' => 1, 'period' => 12]);
+        $this->addDomain();
+        $this->get('/basket')->assertSee('Business hosting renews every year')->assertSee('mybiz.com costs $30.00 for each further year')
+            ->assertSee('Tax depends on your country')->assertSee('Cart, 2 items')->assertSee('noindex', false);
+    }
+
+    public function test_search_engines_get_valid_facts(): void
+    {
+        preg_match_all('#<script type="application/ld\+json">(.*?)</script>#s', $this->get('/')->getContent(), $found);
+        $facts = array_map(fn ($json) => json_decode($json, true, flags: JSON_THROW_ON_ERROR), $found[1]);
+
+        $this->assertSame('Organization', $facts[0]['@type']);
+        $this->assertSame(['83.00', '105.00', '205.00', '255.00'], array_column(array_column($facts[1]['@graph'], 'offers'), 'price'));
+        $this->assertCount(8, $facts[2]['mainEntity']);
+        $this->get('/sitemap.xml')->assertOk()->assertSee('/servers/vps')->assertDontSee('/basket');
     }
 
     public function test_information_pages_load(): void

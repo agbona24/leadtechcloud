@@ -3,6 +3,7 @@
 @section('content')
 <section class="band">
   <h1>Review your order</h1>
+  <x-path :at="2" />
   @if (session('error'))<p class="alert" role="alert">{{ session('error') }}</p>@endif
   <div class="split">
     <div>

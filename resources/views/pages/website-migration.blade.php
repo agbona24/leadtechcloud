@@ -3,7 +3,9 @@
 @section('title', 'Website migration')
 @section('description', 'We move your website, databases and email to Lead Tech Cloud for free.')
 @section('content')
-<x-page-hero title="We'll carry the boxes" line="Our administrators move your files, databases and email to us for free, within a certain limit." wide="tour/%s/d/034.webp" tall="tour/%s/m/023.webp" />
+<x-page-hero title="We'll carry the boxes" line="Our administrators move your files, databases and email to us for free, within a certain limit." wide="tour/%s/d/034.webp" tall="tour/%s/m/023.webp">
+  <p class="next"><a class="btn" href="{{ route('home') }}#plans">Choose a plan to start</a></p>
+</x-page-hero>
 <section class="band">
   <h2 class="big">How the move works</h2>
   <ol class="steps">

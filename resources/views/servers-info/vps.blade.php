@@ -10,7 +10,7 @@
 </section>
 <section class="band blue">
   <h2 class="big">Rather not manage it?</h2>
-  <p class="lead">Managed services are included with some OpenVZ plans. On the others you can add them when they appear in your basket.</p>
+  <p class="lead">Managed services are included with some OpenVZ plans. On the others you can add them when they appear in your cart.</p>
   <x-rows :items="[
     'Monitoring and restarts' => 'We watch your server around the clock and restart it if something stops.',
     'Weekly backups' => 'We keep a full copy of the server, including your own settings.',

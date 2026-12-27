@@ -8,15 +8,12 @@ use Illuminate\Http\Request;
 
 class DomainController extends Controller
 {
-    /** Extensions checked when the visitor types a name without one. */
-    private const POPULAR = ['com', 'net', 'org', 'io', 'co', 'info', 'biz', 'co.uk', 'us', 'eu'];
-
     public function __invoke(Request $request, Catalog $catalog, Cart $cart)
     {
         $query = $this->clean(input_text($request->query('domain')));
 
         if ($query === '') {
-            return view('domains', ['query' => '', 'results' => [], 'tlds' => $catalog->tlds(), 'cart' => $cart, 'error' => null]);
+            return view('domains', ['query' => '', 'results' => [], 'tlds' => $catalog->tlds(), 'popular' => $catalog->popularTlds(8), 'cart' => $cart, 'error' => null]);
         }
 
         [$sld, $wanted] = array_pad(explode('.', $query, 2), 2, null);
@@ -31,7 +28,7 @@ class DomainController extends Controller
                 $error = "We don't sell .$wanted domains yet. Here are the extensions we do sell.";
             }
 
-            $check = collect([$wanted, ...self::POPULAR])->filter(fn ($t) => $t !== null && isset($tlds[$t]))->unique()->take(8);
+            $check = collect([$wanted, ...config('store.popular_tlds')])->filter(fn ($t) => $t !== null && isset($tlds[$t]))->unique()->take(8);
             $check = $check->isEmpty() ? collect($tlds)->keys()->map(fn ($t) => (string) $t)->take(8) : $check;
             $available = $check->isEmpty() ? [] : $catalog->check($sld, $check->all());
 
@@ -42,7 +39,9 @@ class DomainController extends Controller
             }
         }
 
-        return view('domains', compact('query', 'results', 'tlds', 'cart', 'error'));
+        $popular = [];
+
+        return view('domains', compact('popular', 'query', 'results', 'tlds', 'cart', 'error'));
     }
 
     private function clean(string $input): string
