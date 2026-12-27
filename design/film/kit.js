@@ -1,14 +1,14 @@
 import * as T from 'three';import {RoundedBoxGeometry as RB} from 'three/addons/geometries/RoundedBoxGeometry.js';import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 await Promise.all(['400','600','800','900'].map(w=>document.fonts.load(w+' 40px SG')));
-export const D=new URLSearchParams(location.search).get('t')==='day';export const OR='#ff7a1a',BL='#1f5eff';
+export const D=new URLSearchParams(location.search).get('t')==='day';export const OR='#ff453a',BL='#1866de';
 const mat=(c,o={})=>new T.MeshPhysicalMaterial({color:c,roughness:.42,clearcoat:.35,clearcoatRoughness:.35,...o});
 const glow=(c,i=2.2)=>new T.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:i});
 const box=(w,h,d,r,m,x=0,y=0,z=0)=>{const b=new T.Mesh(new RB(w,h,d,6,r),m);b.position.set(x,y,z);b.castShadow=b.receiveShadow=true;return b};
 const ball=(r,m,x,y,z)=>{const b=new T.Mesh(new T.SphereGeometry(r,64,48),m);b.position.set(x,y,z);b.castShadow=b.receiveShadow=true;return b};
-const graph=mat(D?'#2f6bff':'#1c4fd6',{roughness:.34,metalness:.12}),face=mat('#071a4d',{roughness:.5,metalness:.2}),metal=mat('#9fb6e6',{metalness:.7,roughness:.3});
+const graph=mat(D?'#1c4a94':'#1a438a',{roughness:.34,metalness:.12}),face=mat('#07152b',{roughness:.5,metalness:.2}),metal=mat('#9fb6e6',{metalness:.7,roughness:.3});
 function slab(w=4.6,h=1.05,d=3.4,n=5){const g=new T.Group();g.add(box(w,h,d,.16,graph));g.add(box(w-.3,h-.28,.1,.05,face,0,0,d/2));
  for(let i=0;i<n;i++){const x=-w/2+.55+i*.52;g.add(box(.42,h-.46,.1,.05,graph,x,0,d/2+.05));g.add(box(.26,.05,.05,.02,metal,x,-.12,d/2+.11));g.add(ball(.035,glow(i%3==1?'#ffffff':OR,D?1.4:3),x,.14,d/2+.12))}
- g.add(box(w-.9-n*.52,.09,.06,.03,glow(OR,D?1.2:2.6),w/2-.3-(w-.9-n*.52)/2,.12,d/2+.06));
+ g.add(box(w-.9-n*.52,.09,.06,.03,glow(D?'#8ec0ff':'#6fb0ff',D?1.2:2.4),w/2-.3-(w-.9-n*.52)/2,.12,d/2+.06));
  for(let i=0;i<5;i++)g.add(box((w-.9-n*.52)*.8,.03,.04,.012,metal,w/2-.3-(w-.9-n*.52)/2,-.06-i*.07,d/2+.05));return g}
 function site(kind){const c=document.createElement('canvas');c.width=1200;c.height=860;const x=c.getContext('2d');const R=(a,b,w,h,f,r=0)=>{x.fillStyle=f;x.beginPath();x.roundRect(a,b,w,h,r);x.fill()};const t=(s,a,b,z,f,w=800)=>{x.fillStyle=f;x.font=`${w} ${z}px SG`;x.fillText(s,a,b)};const C=(a,b,r,f)=>{x.fillStyle=f;x.beginPath();x.arc(a,b,r,0,7);x.fill()};
  const P={bakery:['#fff4e6','#5a2412'],salon:['#0f5b4f','#eafff6'],studio:['#ffd1dc','#6a1036'],market:['#e9f3c9','#1f3d12'],tour:['#12304f','#fff3dc']}[kind];R(0,0,1200,860,P[0]);
