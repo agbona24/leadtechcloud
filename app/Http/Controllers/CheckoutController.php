@@ -20,10 +20,12 @@ class CheckoutController extends Controller
             return $redirect;
         }
 
+        $cart = $this->cart->summary();
+
         return view('checkout.details', [
-            'cart' => $this->cart->summary(),
+            'cart' => $cart,
             'countries' => $this->catalog->countries(),
-            'datacenters' => $this->catalog->datacenters(),
+            'datacenters' => $this->catalog->datacenters($cart['plan']),
             'company' => $this->catalog->company(),
             'customer' => session('customer', []),
         ]);
@@ -48,6 +50,7 @@ class CheckoutController extends Controller
             'cart' => $cart,
             'customer' => session('customer'),
             'company' => $this->catalog->company(),
+            'terms' => Catalog::TYPES[$cart['plan']['type'] ?? 'hosting']['terms'],
         ]);
     }
 
@@ -59,10 +62,17 @@ class CheckoutController extends Controller
 
         $cart = $this->cart->summary();
         $customer = session('customer');
-        $request->validate(['terms' => ['accepted']], ['terms.accepted' => 'Agree to the terms to continue.']);
+        // The server password goes straight to ResellersPanel and is never stored here.
+        $data = $request->validate([
+            'terms' => ['accepted'],
+            'rootpass' => $cart['server'] ? ['required', 'string', 'regex:/^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])[A-Za-z0-9_-]{10,20}$/'] : ['prohibited'],
+        ], [
+            'terms.accepted' => 'Agree to the terms to continue.',
+            'rootpass.*' => 'Use 10 to 20 characters: capital and small letters and numbers. You can also use - and _.',
+        ]);
 
         try {
-            $payment = $placeOrder($cart, $customer, $request->ip());
+            $payment = $placeOrder($cart, $customer, (string) $request->ip(), $data['rootpass'] ?? null);
         } catch (ApiException $e) {
             return redirect()->route('checkout.review')->with('error', $this->explain($e));
         }
@@ -108,11 +118,17 @@ class CheckoutController extends Controller
     {
         $this->catalog->warm();
 
-        if ($problem = $this->cart->summary()['problem']) {
-            return redirect()->route('cart')->with('error', $problem);
+        $cart = $this->cart->summary();
+
+        if ($cart['problem']) {
+            return redirect()->route('cart')->with('error', $cart['problem']);
         }
 
-        return $needsCustomer && ! session('customer') ? redirect()->route('checkout') : null;
+        // Another plan may not be offered in the location chosen earlier.
+        $location = session('customer.datacenter');
+        $moved = $location && ! isset($this->catalog->datacenters($cart['plan'])[$location]);
+
+        return $needsCustomer && (! session('customer') || $moved) ? redirect()->route('checkout') : null;
     }
 
     private function explain(ApiException $e): string
@@ -123,6 +139,7 @@ class CheckoutController extends Controller
             $code === 1032, $code === 1000 => 'That username is not available. Edit your details and choose another.',
             $code === 13, $code === 1046 => 'One of your domains has just been registered by someone else. Remove it from your basket and choose another.',
             $code === 1042 => 'The transfer code for one of your domains was not accepted. Check it with your current registrar.',
+            $code === 41 => 'This server has just gone out of stock in the location you chose. Pick another location or server.',
             // 1001-1372 are complaints about customer or registry details, written for customers.
             $code > 1000 && $code < 1400 && $e->getMessage() !== '' => $e->getMessage(),
             default => 'We could not place your order. You have not been charged. Try again in a few minutes.',

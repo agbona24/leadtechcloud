@@ -1,6 +1,6 @@
 # Lead Tech Cloud
 
-A hosting and domain store connected to the ResellersPanel API. Customers search for a domain, choose a hosting plan, and pay through ResellersPanel's billing. It replaces the ready-made ResellersPanel store, with the same plans, prices, free trial and server locations.
+A hosting and domain store connected to the ResellersPanel API. Customers search for a domain, choose a hosting plan or a server, and pay through ResellersPanel's billing. It replaces the ready-made ResellersPanel store, with the same plans, prices, free trial and server locations.
 
 Built with Laravel 13. Needs PHP 8.3 or newer and Composer. There is no JavaScript build step.
 
@@ -25,7 +25,7 @@ Edit `.env` on the server. Never commit it or paste the password into a chat.
 | `RESELLERSPANEL_STORE_ID` | `294407` |
 | `STORE_CURRENCY` | `USD`, `EUR`, `GBP`, `AUD` or `CAD` |
 | `CUSTOMER_PANEL_URL` | Where customers log in to manage their hosting |
-| `ORIGINAL_STORE_URL` | The old store, still used for VPS, semi-dedicated and dedicated servers and the contact form. Leave empty to hide those links |
+| `ORIGINAL_STORE_URL` | The old store, still used for its contact form. Leave empty to hide the link |
 
 Then check the connection. This places no orders:
 
@@ -51,6 +51,7 @@ The zip contains a private key, so don't share it. For later versions run `bin/p
 1. Set `APP_ENV=production`, `APP_DEBUG=false` and `APP_URL=https://your-domain`. The domain must be the one registered in your ResellersPanel API settings.
 2. If you did not use the Hepsia package, point the web server at the `public/` folder and run `php artisan migrate --force`.
 3. Place an order with `RESELLERSPANEL_TEST_MODE=true`. It should reach the 2Checkout demo page.
+   Repeat it with a VPS and a dedicated server.
 4. Set `RESELLERSPANEL_TEST_MODE=false`, then order one free trial and one domain yourself. Check both in the Reseller Control Panel.
 5. If the site sits behind a proxy such as Cloudflare, configure Laravel's trusted proxies in `bootstrap/app.php`. ResellersPanel receives each customer's IP address for fraud checks.
 
@@ -62,13 +63,15 @@ If you run `php artisan config:cache`, run it again after every `.env` change.
 - `app/Store/Catalog.php`: plans, prices and domain rules, read from the API.
 - `app/Store/Cart.php`: the basket. Prices are looked up again on every page.
 - `app/Store/PlaceOrder.php`: sends the order and gets the next page.
-
-- `public/film`: the opening film as still frames, 120 for wide screens (`d`) and 72 for phones (`m`). `public/js/store.js` plays them as the visitor scrolls. The 3D scene they were rendered from is in `design/film`.
+- `public/film` and `public/tour`: the two films on the home page as still frames, wide (`d`) and phone (`m`). `public/js/store.js` plays them as the visitor scrolls. The number of frames is set in `data-frames` in `home.blade.php`. The 3D scenes they were rendered from are in `design/film`.
 
 Things to know:
 
 - The `orders` table records orders accepted by ResellersPanel. The API sends no payment confirmation, so `returned` means the customer came back, **not** that they paid. Use the Reseller Control Panel for paid orders.
 - Orders use ResellersPanel's `Trial` sign-up, the default in its own order form. Hosting starts as a free trial and domains are paid for after the order. Never use `Wallet`: it pays for customers' orders from your balance.
+- An order holds one plan. VPS and dedicated servers have no trial, so they are paid for in full. Semi-dedicated plans start with a trial.
+- A server's password is asked for on the last page, sent to ResellersPanel and never stored here.
+- Dedicated servers are listed only where ResellersPanel has them in stock. Extra IP addresses and disk upgrades are not offered.
 - The free trial length comes from each plan in ResellersPanel.
 - ResellersPanel's API terms require its company details, terms and refund policy on order pages that use its billing. Keep `partials/company.blade.php` on the checkout pages.
 - Contact rules use a command from ResellersPanel's official order form that is missing from its PDF documentation.

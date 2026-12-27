@@ -12,14 +12,25 @@ class Cart
 {
     public function __construct(private Catalog $catalog) {}
 
-    public function setPlan(int $id, int $months): void
+    /** An order holds one plan, so this replaces any other. Returns the name of the plan it replaced. */
+    public function setPlan(array $plan, int $months): ?string
     {
-        $this->put(['plan' => $id, 'period' => $months]);
+        $old = $this->data();
+        $same = $old['plan'] === $plan['id'];
+        $this->put(['type' => $plan['type'], 'plan' => $plan['id'], 'name' => $plan['name'], 'period' => $months] + ($same ? [] : ['server' => []]));
+
+        return $same ? null : $old['name'];
+    }
+
+    /** Choices for a VPS or dedicated server: os, panel, hostname and extras. */
+    public function setServer(array $choices): void
+    {
+        $this->put(['server' => $choices]);
     }
 
     public function removePlan(): void
     {
-        $this->put(['plan' => null, 'period' => null, 'host' => null]);
+        $this->put(['type' => 'hosting', 'plan' => null, 'name' => null, 'period' => null, 'server' => [], 'host' => null]);
     }
 
     /** Use a domain the customer already owns, without registering or moving it. */
@@ -63,23 +74,24 @@ class Cart
     /**
      * Price the basket. Items that are no longer on sale are left out.
      *
-     * @return array{plan: ?array, host: ?string, domains: array, total: float, due_now: float, problem: ?string}
+     * @return array{plan: ?array, server: ?array, host: ?string, domains: array, total: float, due_now: float, problem: ?string}
      */
     public function summary(): array
     {
         $data = $this->data();
 
         if ($this->count() === 0) {
-            return ['plan' => null, 'host' => null, 'domains' => [], 'total' => 0.0, 'due_now' => 0.0, 'problem' => 'Your basket is empty.'];
+            return ['plan' => null, 'server' => null, 'host' => null, 'domains' => [], 'total' => 0.0, 'due_now' => 0.0, 'problem' => 'Your basket is empty.'];
         }
 
-        $plan = $data['plan'] ? ($this->catalog->plans()[$data['plan']] ?? null) : null;
+        $plan = $data['plan'] ? ($this->catalog->plans($data['type'])[$data['plan']] ?? null) : null;
 
         if ($plan) {
             $months = isset($plan['prices'][$data['period']]) ? $data['period'] : array_key_last($plan['prices']);
             $plan += ['months' => $months, 'price' => $plan['prices'][$months]];
         }
 
+        $server = $plan && isset(Catalog::TYPES[$plan['type']]['order']) ? $this->server($plan, $data['server']) : null;
         $tlds = $data['domains'] ? $this->catalog->tlds() : [];
         $protection = $data['domains'] ? $this->catalog->idProtection() : [];
         $domains = [];
@@ -95,8 +107,8 @@ class Cart
             $prices = $tld[$type];
             $special = false;
 
-            // One domain per hosting order gets the "with plan" price, wherever that is lower.
-            if ($plan && $plan['months'] > 1 && ! $planPriceUsed) {
+            // One domain per shared hosting order gets the "with plan" price, wherever that is lower.
+            if ($plan && $plan['type'] === 'hosting' && $plan['months'] > 1 && ! $planPriceUsed) {
                 foreach ($prices as $m => $price) {
                     if (isset($tld["with_plan_$type"][$m]) && $tld["with_plan_$type"][$m] < $price) {
                         $prices[$m] = $tld["with_plan_$type"][$m];
@@ -122,24 +134,53 @@ class Cart
         }
 
         $domainTotal = array_sum(array_map(fn ($d) => $d['price'] + ($d['id_protect'] ? $d['protect_price'] : 0), $domains));
-        $total = ($plan['price'] ?? 0.0) + $domainTotal;
+        $total = ($plan['price'] ?? 0.0) + array_sum(array_column($server['lines'] ?? [], 'price')) + $domainTotal;
         // The free trial covers the hosting plan only.
         $dueNow = ! empty($plan['trial_days']) ? (float) $domainTotal : $total;
         $missingEpp = collect($domains)->first(fn ($d) => $d['needs_epp'] && $d['epp'] === '');
 
         $problem = match (true) {
             ! $plan && ! $domains => 'The items in your basket are no longer on sale.',
-            $plan && ! $domains && ! $data['host'] => 'Choose a domain for your hosting plan.',
+            $server && $server['hostname'] === '' => 'Name your server to continue.',
+            $plan && ! $server && ! $domains && ! $data['host'] => 'Choose a domain for your hosting plan.',
             (bool) $missingEpp => 'Enter the transfer code for '.($missingEpp['name'] ?? '').'.',
             default => null,
         };
 
-        return ['plan' => $plan, 'host' => $domains ? null : $data['host'], 'domains' => $domains, 'total' => $total, 'due_now' => $dueNow, 'problem' => $problem];
+        return ['plan' => $plan, 'server' => $server, 'host' => $domains || $server ? null : $data['host'], 'domains' => $domains, 'total' => $total, 'due_now' => $dueNow, 'problem' => $problem];
+    }
+
+    /** The chosen server settings, falling back to the first option for anything no longer offered. */
+    private function server(array $plan, array $chosen): array
+    {
+        $options = $this->catalog->serverOptions($plan);
+        $os = isset($options['oses'][$chosen['os'] ?? '']) ? $chosen['os'] : (string) array_key_first($options['oses']);
+        $panels = $options['oses'][$os]['panels'] ?? [];
+        // Start with the free panel; an empty choice means none was wanted.
+        $panel = $chosen['panel'] ?? collect($panels)->search(fn ($p) => $p['monthly'] === 0.0);
+        $panel = isset($panels[$panel]) ? (int) $panel : null;
+        $extras = array_intersect_key($options['extras'], array_flip($chosen['extras'] ?? []));
+
+        // Managed services already include backups.
+        if (in_array('managed_services', array_column($extras, 'code'), true)) {
+            $extras = array_filter($extras, fn ($e) => $e['code'] !== 'backup');
+        }
+
+        $lines = array_map(fn ($e) => ['name' => $e['name'], 'price' => $e['once'] ? $e['price'] : $e['price'] * $plan['months']], $extras);
+        if ($panel && $panels[$panel]['monthly'] > 0) {
+            array_unshift($lines, ['name' => $panels[$panel]['name'], 'price' => $panels[$panel]['monthly'] * $plan['months']]);
+        }
+
+        return [
+            'options' => $options, 'os' => $os, 'os_name' => $options['oses'][$os]['name'] ?? '',
+            'panels' => $panels, 'panel' => $panel, 'panel_name' => $panels[$panel]['name'] ?? 'None',
+            'hostname' => $chosen['hostname'] ?? '', 'extras' => array_keys($extras), 'lines' => array_values($lines),
+        ];
     }
 
     private function data(): array
     {
-        return Session::get('cart', []) + ['plan' => null, 'period' => null, 'host' => null, 'domains' => []];
+        return Session::get('cart', []) + ['type' => 'hosting', 'plan' => null, 'name' => null, 'period' => null, 'server' => [], 'host' => null, 'domains' => []];
     }
 
     private function put(array $changes): void

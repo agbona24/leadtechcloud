@@ -20,11 +20,33 @@ class CartController extends Controller
 
     public function plan(Request $request)
     {
-        $data = $request->validate(['plan' => 'required|integer', 'period' => 'required|integer']);
-        $plan = $this->catalog->plans()[$data['plan']] ?? null;
+        $data = $request->validate(['type' => ['nullable', Rule::in(array_keys(Catalog::TYPES))], 'plan' => 'required|integer', 'period' => 'required|integer']);
+        $plan = $this->catalog->plans($data['type'] ?? 'hosting')[$data['plan']] ?? null;
         abort_unless($plan && isset($plan['prices'][$data['period']]), 404);
 
-        $this->cart->setPlan($plan['id'], (int) $data['period']);
+        $replaced = $this->cart->setPlan($plan, (int) $data['period']);
+
+        return redirect()->route('cart')->with('notice', $replaced ? "{$plan['name']} replaced $replaced. Each order can have one plan." : null);
+    }
+
+    public function server(Request $request)
+    {
+        $server = $this->cart->summary()['server'];
+        abort_unless($server, 404);
+
+        $request->merge(['hostname' => strtolower(input_text($request->input('hostname')))]);
+        $data = $request->validate([
+            'os' => ['required', 'string', Rule::in(array_map('strval', array_keys($server['options']['oses'])))],
+            'panel' => ['nullable', 'integer'],
+            'hostname' => ['nullable', 'max:253', 'regex:/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.){2,}[a-z][a-z0-9-]*[a-z0-9]$/'],
+            'extras' => ['nullable', 'array'],
+            'extras.*' => ['string', Rule::in(array_map('strval', array_keys($server['options']['extras'])))],
+        ], ['hostname.*' => 'Use a full name with your domain, such as server.mybusiness.com.']);
+
+        $this->cart->setServer([
+            'os' => $data['os'], 'panel' => (int) ($data['panel'] ?? 0),
+            'hostname' => (string) ($data['hostname'] ?? ''), 'extras' => $data['extras'] ?? [],
+        ]);
 
         return redirect()->route('cart');
     }

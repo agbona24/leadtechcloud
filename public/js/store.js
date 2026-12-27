@@ -3,16 +3,15 @@ document.querySelectorAll('[data-nojs]').forEach((el) => { el.hidden = true; });
 document.querySelectorAll('[data-submit]').forEach((el) => el.addEventListener('change', () => el.form.requestSubmit()));
 document.querySelector('form[data-auto]')?.submit();
 
-// The opening film: pre-rendered frames that follow the scroll position.
-(() => {
-  const film = document.querySelector('[data-film]');
-  if (!film || matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData) return;
-
+// Films: pre-rendered frames that follow the scroll position.
+const films = matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData ? [] : document.querySelectorAll('[data-film]');
+films.forEach((film) => {
   const canvas = film.querySelector('canvas');
   const ctx = canvas.getContext('2d');
   const chapters = [...film.querySelectorAll('[data-from]')].map((el) => ({ el, from: +el.dataset.from, to: +el.dataset.to }));
   const portrait = matchMedia('(max-aspect-ratio: 4/5)');
-  let set; let frames; let drawn; let now = -1;
+  const [wide, tall] = film.dataset.frames.split(',').map(Number);
+  let set; let frames = []; let drawn; let now = -1; let near = false;
 
   const draw = (index) => {
     // Until the exact frame has arrived, show the nearest one that has.
@@ -26,7 +25,8 @@ document.querySelector('form[data-auto]')?.submit();
   };
 
   const load = () => {
-    set = portrait.matches ? { dir: 'm', count: 72 } : { dir: 'd', count: 120 };
+    if (!near) return;
+    set = portrait.matches ? { dir: 'm', count: tall } : { dir: 'd', count: wide };
     const mine = frames = new Array(set.count);
     drawn = null;
     // Every 8th frame first, so the film can be scrubbed early, then the gaps.
@@ -75,12 +75,18 @@ document.querySelector('form[data-auto]')?.submit();
   };
 
   film.classList.add('live');
-  load();
+  // Fetch a film only when the visitor is getting close to it.
+  new IntersectionObserver((seen, watch) => {
+    if (!seen.some((e) => e.isIntersecting)) return;
+    watch.disconnect();
+    near = true;
+    load();
+  }, { rootMargin: '150% 0px' }).observe(film);
   resize();
   wake();
   addEventListener('scroll', wake, { passive: true });
   addEventListener('resize', resize);
   portrait.addEventListener('change', load);
-  // The film makes the page taller, so jump links need a second look.
-  if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
-})();
+});
+// Films make the page taller, so jump links need a second look.
+if (films.length && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();

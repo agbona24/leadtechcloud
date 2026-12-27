@@ -2,7 +2,11 @@
   <h2>Your order</h2>
   <dl>
     @if ($cart['plan'])
-    <div><dt>{{ $cart['plan']['name'] }} hosting<small>{{ billing_period($cart['plan']['months']) }}</small></dt><dd>{{ money($cart['plan']['price']) }}</dd></div>
+    <div><dt>{{ $cart['plan']['name'] }}{{ $cart['plan']['type'] === 'hosting' ? ' hosting' : '' }}<small>{{ billing_period($cart['plan']['months']) }}</small></dt><dd>{{ money($cart['plan']['price']) }}</dd></div>
+    @endif
+    @if ($cart['server'])
+    <div><dt>{{ $cart['server']['os_name'] }}<small>Control panel: {{ $cart['server']['panel_name'] }}</small></dt><dd>{{ money(0) }}</dd></div>
+    @foreach ($cart['server']['lines'] as $line)<div><dt>{{ $line['name'] }}</dt><dd>{{ money($line['price']) }}</dd></div>@endforeach
     @endif
     @if ($cart['host'])
     <div><dt>{{ $cart['host'] }}<small>Domain you already own</small></dt><dd>{{ money(0) }}</dd></div>

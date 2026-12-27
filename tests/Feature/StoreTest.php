@@ -220,4 +220,97 @@ class StoreTest extends TestCase
         $this->addDomain();
         $this->pay()->assertOk();
     }
+
+    public function test_server_pages_list_what_can_be_ordered(): void
+    {
+        $this->get('/')->assertSee('/servers/vps')->assertSee('$14.50')->assertDontSee('duoservers.com/vps-servers');
+        $this->get('/servers/semi-dedicated')->assertOk()->assertSee('Semi Pro')->assertSee('Try 30 days free');
+        $this->get('/servers/vps')->assertOk()->assertSeeInOrder(['KVM 4', '2 cores', 'OVZC'])->assertSee('4 TB');
+        // Xeon Scalable 6c has no stock.
+        $this->get('/servers/dedicated')->assertOk()->assertSee('Xeon E3 v5')->assertSee('$229.50')->assertDontSee('Xeon Scalable 6c');
+        $this->get('/servers/other')->assertNotFound();
+    }
+
+    public function test_a_vps_order_sends_its_settings_and_never_stores_the_password(): void
+    {
+        config(['resellerspanel.test_mode' => false]);
+        $api = $this->spyApi();
+        $this->post('/basket/plan', ['type' => 'kvm', 'plan' => 59974, 'period' => 1]);
+        $this->get('/basket')->assertSee('Set up your server')->assertSee('Hepsia: free');
+        $this->get('/checkout')->assertRedirect('/basket')->assertSessionHas('error', 'Name your server to continue.');
+
+        $choices = ['os' => 'linux_almalinux_9_ext4_edition', 'panel' => 37082, 'hostname' => 'Server.MyBiz.com', 'extras' => ['39126']];
+        $this->post('/basket/server', ['hostname' => 'server'] + $choices)->assertSessionHasErrors('hostname');
+        $this->post('/basket/server', ['extras' => ['38947']] + $choices)->assertSessionHasErrors('extras.0');
+        $this->post('/basket/server', $choices)->assertSessionHasNoErrors();
+        // $14.50 + $24.50 cPanel + $62 once
+        $this->get('/basket')->assertSee('$101.00');
+
+        // KVM is not offered in Finland.
+        $this->post('/checkout', ['datacenter' => 'ficolo'] + self::CUSTOMER)->assertSessionHasErrors('datacenter');
+        $this->post('/checkout', ['datacenter' => 'colohouse'] + self::CUSTOMER)->assertRedirect('/checkout/review');
+        $this->get('/checkout/review')->assertSee('/legal/vps-terms')->assertSee('server.mybiz.com');
+        $this->post('/checkout/pay', ['terms' => 1])->assertSessionHasErrors('rootpass');
+        $this->post('/checkout/pay', ['rootpass' => 'weakpass12'])->assertSessionHasErrors('rootpass');
+        $this->assertStringNotContainsString('weakpass12', json_encode(session()->all()));
+        $this->post('/checkout/pay', ['terms' => 1, 'rootpass' => 'Str0ng-Pass_1'])->assertOk();
+
+        $this->assertSame(['os' => 'linux_almalinux_9_ext4_edition', 'hostname' => 'server.mybiz.com', 'rootpass' => 'Str0ng-Pass_1'], $api->order['vps']);
+        $this->assertSame(['panel' => 37082, 39126 => 1], $api->order['upgrades']);
+        $this->assertSame([59974, 1, 'colohouse', 'Trial', []], [$api->order['plan'], $api->order['period'], $api->order['datacenter'], $api->order['payment_method'], $api->order['domains']]);
+        $this->assertStringNotContainsString('Str0ng', json_encode([session()->all(), Order::sole()->getAttributes()]));
+    }
+
+    public function test_a_dedicated_server_is_only_offered_where_it_is_in_stock(): void
+    {
+        $api = $this->spyApi();
+        $this->post('/basket/plan', ['type' => 'dedicated', 'plan' => 63567, 'period' => 3]);
+        $this->post('/basket/server', ['os' => 'debian-12.0-x86_64', 'panel' => 0, 'hostname' => 'db.mybiz.com', 'extras' => ['managed_services', 'backup']]);
+        // $283.50 + 3 months of managed services at $36, which already include backups
+        $this->get('/basket')->assertSee('$391.50');
+        $this->get('/checkout')->assertSee('Digital Realty/Chicago')->assertDontSee('Coventry');
+
+        $this->post('/checkout', ['datacenter' => 'colohouse'] + self::CUSTOMER);
+        $this->post('/checkout/pay', ['terms' => 1, 'rootpass' => 'Str0ng-Pass_1'])->assertOk();
+        $this->assertSame('debian-12.0-x86_64', $api->order['dedicated']['os']);
+        $this->assertSame(['managed_services' => 1], $api->order['upgrades']);
+
+        // The next server is only in stock elsewhere, so the location must be chosen again.
+        $this->post('/basket/plan', ['type' => 'dedicated', 'plan' => 66324, 'period' => 1])->assertSessionHas('notice');
+        $this->post('/basket/server', ['os' => 'debian-12.0-x86_64', 'hostname' => 'db.mybiz.com']);
+        $this->get('/checkout/review')->assertRedirect('/checkout');
+    }
+
+    public function test_semi_dedicated_starts_as_a_trial_at_regular_domain_prices(): void
+    {
+        $api = $this->spyApi();
+        $this->post('/basket/plan', ['type' => 'semi', 'plan' => 36905, 'period' => 1]);
+        $this->addDomain();
+        $this->get('/basket')->assertSeeInOrder(['Due today', '$30.00', 'free trial', '$20.00'])->assertDontSee('Set up your server');
+        $this->pay()->assertOk();
+        $this->assertSame(36905, $api->order['plan']);
+        $this->assertArrayNotHasKey('vps', $api->order);
+    }
+
+    public function test_a_store_without_servers_hides_them(): void
+    {
+        $this->app->instance(Api::class, new class implements Api
+        {
+            public function many(array $commands): array
+            {
+                return (new DemoApi)->many($commands);
+            }
+
+            public function command(string $section, string $command, array $parameters = []): array
+            {
+                if (in_array($command, ['get_semidedicated', 'get_vps', 'get_dedicated'], true)) {
+                    throw new ApiException('No plans', 25);
+                }
+
+                return (new DemoApi)->command($section, $command, $parameters);
+            }
+        });
+        $this->get('/')->assertOk()->assertDontSee('Need more power?');
+        $this->get('/servers/vps')->assertOk()->assertSee('None are available right now');
+    }
 }

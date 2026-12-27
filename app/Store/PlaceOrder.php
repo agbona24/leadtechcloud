@@ -14,7 +14,7 @@ class PlaceOrder
     public function __construct(private Api $api, private Catalog $catalog) {}
 
     /** @return array{order: Order, url: string, method: string, fields: array<string, string>} */
-    public function __invoke(array $cart, array $customer, string $ip): array
+    public function __invoke(array $cart, array $customer, string $ip, #[\SensitiveParameter] ?string $rootPassword = null): array
     {
         $planId = $cart['plan']['id'] ?? $this->catalog->domainPlan()['id'] ?? null;
 
@@ -42,7 +42,7 @@ class PlaceOrder
         ]);
 
         try {
-            $result = $this->api->command('order', 'create', $this->parameters($cart, $customer, $planId, $method, $ip, $order));
+            $result = $this->api->command('order', 'create', $this->parameters($cart, $customer, $planId, $method, $ip, $order) + $this->server($cart, $rootPassword));
             // A free trial can finish without a page to visit.
             $url = (string) ($result['redirect_url'] ?? '') ?: route('payment.return', $order->uuid);
 
@@ -88,6 +88,19 @@ class PlaceOrder
             'signup_from' => Str::limit((string) parse_url(config('app.url'), PHP_URL_HOST), 128, ''),
             'domains' => $this->domains($cart, $c),
         ] + (config('resellerspanel.test_mode') ? ['TEST_MODE' => 1] : []);
+    }
+
+    /** Settings for a VPS or dedicated server. */
+    private function server(array $cart, #[\SensitiveParameter] ?string $rootPassword): array
+    {
+        if (! $server = $cart['server']) {
+            return [];
+        }
+
+        return [
+            Catalog::TYPES[$cart['plan']['type']]['order'] => ['os' => $server['os'], 'hostname' => $server['hostname'], 'rootpass' => $rootPassword],
+            'upgrades' => array_filter(['panel' => $server['panel']]) + array_fill_keys($server['extras'], 1),
+        ];
     }
 
     private function domains(array $cart, array $c): array

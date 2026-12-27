@@ -20,6 +20,13 @@ class CheckConnection extends Command
 
         $checks = [
             'Hosting plans' => fn () => collect($catalog->plans())->map(fn ($p) => $p['name'].' ('.implode('/', array_keys($p['prices'])).' months)')->implode(', '),
+            ...collect(['semi' => 'Semi-dedicated', 'kvm' => 'VPS (KVM)', 'openvz' => 'VPS (OpenVZ)', 'dedicated' => 'Dedicated servers'])->mapWithKeys(fn ($label, $type) => [
+                $label => fn () => collect($catalog->plans($type))->map(fn ($p) => $p['name'])->implode(', '),
+                "$label locations" => fn () => implode(', ', $catalog->datacenters(['type' => $type])),
+            ])->all(),
+            ...collect(['kvm' => 'VPS (KVM)', 'openvz' => 'VPS (OpenVZ)', 'dedicated' => 'Dedicated servers'])->mapWithKeys(fn ($label, $type) => [
+                "$label systems" => fn () => ($plan = collect($catalog->plans($type))->first()) ? implode(', ', array_column($catalog->serverOptions($plan)['oses'], 'name')) : '',
+            ])->all(),
             'Domain-only plan' => fn () => $catalog->domainPlan()['name'] ?? '',
             'Domain extensions' => fn () => count($catalog->tlds()) ?: '',
             'Data centres' => fn () => implode(', ', $catalog->datacenters()),

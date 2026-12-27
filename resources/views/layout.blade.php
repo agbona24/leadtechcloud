@@ -21,7 +21,7 @@
   <nav aria-label="Main">
     <a href="{{ route('home') }}#plans">Hosting</a>
     <a href="{{ route('domains') }}">Domains</a>
-    @if (config('resellerspanel.original_store_url'))<a href="{{ route('home') }}#servers">Servers</a>@endif
+    <a href="{{ route('home') }}#servers">Servers</a>
     @if (config('resellerspanel.control_panel_url'))<a href="{{ config('resellerspanel.control_panel_url') }}">Sign in</a>@endif
     <a class="basket" href="{{ route('cart') }}">Basket @if ($cartCount)<b>{{ $cartCount }}</b>@endif</a>
   </nav>
@@ -37,7 +37,7 @@
     <p>&copy; {{ date('Y') }} {{ config('app.name') }}</p>
   </div>
   <nav aria-label="Policies">
-    @foreach (\App\Store\Catalog::TERMS as $slug => [, $title])
+    @foreach (array_slice(\App\Store\Catalog::TERMS, 0, 8) as $slug => [, $title])
     <a href="{{ route('legal', $slug) }}">{{ $title }}</a>
     @endforeach
   </nav>

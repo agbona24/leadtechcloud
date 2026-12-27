@@ -3,7 +3,7 @@
 @section('description', 'Cloud hosting and domain names. Search for a name, choose a plan and get your website online.')
 @section('content')
 @php($trial = collect($plans)->min('trial_days'))
-<section class="film" data-film="{{ asset('film') }}">
+<section class="film" data-film="{{ asset('film') }}" data-frames="120,72">
   <div class="stage">
     <picture><source media="(max-aspect-ratio: 4/5)" srcset="{{ asset('film/m/000.webp') }}"><img src="{{ asset('film/d/000.webp') }}" alt="" fetchpriority="high"></picture>
     <canvas aria-hidden="true"></canvas>
@@ -33,17 +33,16 @@
   </div>
 </section>
 
-<section class="band" id="plans">
+<section class="band lineup" id="plans">
   <h2 class="big">Choose your plan</h2>
   @if ($plans)
-  <div class="plans">
+  <div class="tiers">
     @foreach ($plans as $plan)
-    <article>
-      <div>
+    <article @class(['pick' => $plan['id'] === $suggested])>
+      <img src="{{ asset('img/plan-'.min($loop->iteration, 4).'.webp') }}" alt="" width="900" height="1000" loading="lazy">
       <h3>{{ $plan['name'] }}</h3>
-      <p class="price">@if (count($plan['prices']) > 1)<small>from</small> @endif{{ money($catalog->monthly($plan)) }} <small>a month</small></p>
-      </div>
-      <dl>@foreach ($plan['features'] as $name => $value)<div><dt>{{ $name }}</dt><dd>{{ $value }}</dd></div>@endforeach</dl>
+      <p class="price">{{ money($catalog->monthly($plan)) }}<small> a month</small></p>
+      <p class="fit">@if ($plan['id'] === $suggested)<b>Our suggestion.</b> @endif{{ $catalog->suits($plan) }}</p>
       <form method="post" action="{{ route('cart.plan') }}">
         @csrf
         <input type="hidden" name="plan" value="{{ $plan['id'] }}">
@@ -56,8 +55,9 @@
           @foreach ($plan['prices'] as $months => $price)<option value="{{ $months }}" @selected($loop->last)>{{ billing_period($months) }}: {{ money($price) }}</option>@endforeach
         </select>
         @endif
-        <button class="btn">{{ $plan['trial_days'] ? 'Try' : 'Choose' }} {{ $plan['name'] }}{{ $plan['trial_days'] ? ' free' : '' }}</button>
+        <button @class(['btn', 'ghost' => $plan['id'] !== $suggested])>{{ $plan['trial_days'] ? 'Try' : 'Choose' }} {{ $plan['name'] }}{{ $plan['trial_days'] ? ' free' : '' }}</button>
       </form>
+      <dl>@foreach ($plan['features'] as $name => $value)<div><dt>{{ $name }}</dt><dd>{{ $value }}</dd></div>@endforeach</dl>
     </article>
     @endforeach
   </div>
@@ -79,25 +79,43 @@
 </section>
 @endif
 
-<section class="band extras">
-  <h2 class="big">Included with every plan</h2>
-  <ul>
-    <li class="rise"><b>Daily backups</b>Browse them and restore your files yourself.</li>
-    <li class="rise"><b>Free website migration</b>We move your existing website for you.</li>
-    <li class="rise"><b>30-day money-back guarantee</b>On all cloud hosting plans.</li>
-    <li class="rise"><b>Free SSL certificates</b>From Let's Encrypt, for secure visits.</li>
-    <li class="rise"><b>1-click app installer</b>Set up WordPress and other apps.</li>
-    <li class="rise"><b>24/7 technical support</b>With a one-hour response guarantee.</li>
-  </ul>
+<section class="film tour" data-film="{{ asset('tour') }}" data-frames="96,64" aria-labelledby="included">
+  <h2 class="sr" id="included">Included with every plan</h2>
+  <div class="stage">
+    <picture><source media="(max-aspect-ratio: 4/5)" srcset="{{ asset('tour/m/014.webp') }}"><img src="{{ asset('tour/d/021.webp') }}" alt="" loading="lazy"></picture>
+    <canvas aria-hidden="true"></canvas>
+    <div class="shade"></div>
+    <div class="chapter" data-from="-1" data-to=".22">
+      <h3 class="big">Broken site? Bring it back.</h3>
+      <p>Every plan has daily backups. Browse them and restore your files yourself.</p>
+    </div>
+    <div class="chapter" data-from=".27" data-to=".46">
+      <h3 class="big">We move your site for you</h3>
+      <p>Already hosted somewhere else? Moving your website here is free.</p>
+    </div>
+    <div class="chapter" data-from=".52" data-to=".71">
+      <h3 class="big">Locked, for free</h3>
+      <p>SSL certificates from Let's Encrypt keep visits to your site private.</p>
+    </div>
+    <div class="chapter" data-from=".77" data-to="2">
+      <h3 class="big">Add an app in one click</h3>
+      <p>Install a shop, a blog or a booking calendar from your control panel.</p>
+    </div>
+  </div>
 </section>
 
-@if ($original = config('resellerspanel.original_store_url'))
+<section class="band promises">
+  <p class="rise"><b>30 days</b>to get your money back on any cloud hosting plan.</p>
+  <p class="rise"><b>1 hour</b>is the longest you wait for technical support to answer, day or night.</p>
+</section>
+
+@if ($servers)
 <section class="band" id="servers">
   <h2 class="big">Need more power?</h2>
   <ul class="servers">
-    <li class="rise"><img src="{{ asset('img/semi.webp') }}" alt="" width="900" height="760" loading="lazy"><h3>Semi-dedicated</h3><p>More processing power for busy websites.</p><a href="{{ $original }}/semi-dedicated-hosting-service/">See semi-dedicated plans</a></li>
-    <li class="rise"><img src="{{ asset('img/vps.webp') }}" alt="" width="900" height="760" loading="lazy"><h3>VPS</h3><p>Your own virtual server with full root access.</p><a href="{{ $original }}/vps-servers/">See VPS plans</a></li>
-    <li class="rise"><img src="{{ asset('img/dedicated.webp') }}" alt="" width="900" height="760" loading="lazy"><h3>Dedicated</h3><p>A whole physical server for your business alone.</p><a href="{{ $original }}/linux-dedicated-service/">See dedicated servers</a></li>
+    @foreach ($servers as $kind => $server)
+    <li class="rise"><a href="{{ route('servers', $kind) }}"><img src="{{ asset("img/{$server['image']}.webp") }}" alt="" width="900" height="760" loading="lazy"><h3>{{ $server['title'] }}</h3><p>{{ $server['line'] }}</p><p class="price"><small>From</small> {{ money($server['from']) }}<small> a month</small></p></a></li>
+    @endforeach
   </ul>
 </section>
 @endif

@@ -66,7 +66,7 @@
         @endif
       @endforeach
       <fieldset>
-        <legend>Hosting account</legend>
+        <legend>{{ $cart['server'] ? 'Server account' : 'Hosting account' }}</legend>
         <x-field name="username" label="Username" :value="$value('username')" autocapitalize="none" spellcheck="false" autocomplete="off" maxlength="12" hint="4 to 12 letters and numbers. You use it to log in." required />
         @if ($datacenters)
         <div><label for="datacenter">Server location</label><select id="datacenter" name="datacenter">@foreach ($datacenters as $k => $label)<option value="{{ $k }}" @selected($value('datacenter') === (string) $k)>{{ $label }}</option>@endforeach</select>@error('datacenter')<em>{{ $message }}</em>@enderror

@@ -41,7 +41,7 @@ class CustomerRequest extends FormRequest
             'company_name' => ['nullable', 'string', 'max:120', 'required_if_accepted:is_business'],
             'vat_number' => ['nullable', 'string', 'max:30'],
             'company_owns_domains' => ['nullable', 'boolean'],
-            'datacenter' => ['nullable', Rule::in(array_map('strval', array_keys($catalog->datacenters())))],
+            'datacenter' => ['nullable', Rule::in(array_map('strval', array_keys($catalog->datacenters($cart->summary()['plan']))))],
             'extra' => ['nullable', 'array'],
         ];
 

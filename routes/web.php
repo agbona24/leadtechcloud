@@ -8,12 +8,14 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', [StoreController::class, 'home'])->name('home');
 Route::get('/domains', DomainController::class)->middleware('throttle:30,1,search')->name('domains');
+Route::get('/servers/{kind}', [StoreController::class, 'servers'])->whereIn('kind', array_keys(StoreController::SERVERS))->name('servers');
 Route::get('/legal/{page}', [StoreController::class, 'legal'])->name('legal');
 
 Route::controller(CartController::class)->prefix('basket')->group(function () {
     Route::get('/', 'show')->name('cart');
     Route::post('/plan', 'plan')->name('cart.plan');
     Route::delete('/plan', 'removePlan')->name('cart.plan.remove');
+    Route::post('/server', 'server')->name('cart.server');
     Route::post('/host', 'host')->name('cart.host');
     Route::post('/domains', 'addDomain')->name('cart.domain.add');
     Route::patch('/domains/{domain}', 'updateDomain')->name('cart.domain.update');
