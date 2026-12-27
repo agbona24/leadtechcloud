@@ -313,4 +313,13 @@ class StoreTest extends TestCase
         $this->get('/')->assertOk()->assertDontSee('Need more power?');
         $this->get('/servers/vps')->assertOk()->assertSee('None are available right now');
     }
+
+    public function test_information_pages_load(): void
+    {
+        foreach (['about' => 'Our word on it', 'control-panel' => 'More than 40 apps', 'data-centers' => 'Coventry', 'website-migration' => 'within 48 hours', 'support' => 'within one hour', 'contact' => '+44 20 3695 1294'] as $page => $text) {
+            $this->get("/$page")->assertOk()->assertSee($text);
+        }
+        $this->get('/nothing-here')->assertNotFound();
+        $this->get('/')->assertSee('data-theme-switch', false)->assertSee('99.9% network uptime guarantee')->assertDontSee('99.99%');
+    }
 }

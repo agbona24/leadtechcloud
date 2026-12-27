@@ -1,14 +1,14 @@
 import * as T from 'three';import {RoundedBoxGeometry as RB} from 'three/addons/geometries/RoundedBoxGeometry.js';import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 await Promise.all(['400','600','800','900'].map(w=>document.fonts.load(w+' 40px SG')));
-export const OR='#f78536';
+export const D=new URLSearchParams(location.search).get('t')==='day';export const OR='#ff7a1a',BL='#1f5eff';
 const mat=(c,o={})=>new T.MeshPhysicalMaterial({color:c,roughness:.42,clearcoat:.35,clearcoatRoughness:.35,...o});
 const glow=(c,i=2.2)=>new T.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:i});
 const box=(w,h,d,r,m,x=0,y=0,z=0)=>{const b=new T.Mesh(new RB(w,h,d,6,r),m);b.position.set(x,y,z);b.castShadow=b.receiveShadow=true;return b};
 const ball=(r,m,x,y,z)=>{const b=new T.Mesh(new T.SphereGeometry(r,64,48),m);b.position.set(x,y,z);b.castShadow=b.receiveShadow=true;return b};
-const graph=mat('#3a2f2c',{roughness:.35,metalness:.35}),face=mat('#1d1614',{roughness:.5,metalness:.3}),metal=mat('#8d7f79',{metalness:.8,roughness:.3});
+const graph=mat(D?'#2f6bff':'#1c4fd6',{roughness:.34,metalness:.12}),face=mat('#071a4d',{roughness:.5,metalness:.2}),metal=mat('#9fb6e6',{metalness:.7,roughness:.3});
 function slab(w=4.6,h=1.05,d=3.4,n=5){const g=new T.Group();g.add(box(w,h,d,.16,graph));g.add(box(w-.3,h-.28,.1,.05,face,0,0,d/2));
- for(let i=0;i<n;i++){const x=-w/2+.55+i*.52;g.add(box(.42,h-.46,.1,.05,graph,x,0,d/2+.05));g.add(box(.26,.05,.05,.02,metal,x,-.12,d/2+.11));g.add(ball(.035,glow(i%3==1?'#ffd08a':OR,3),x,.14,d/2+.12))}
- g.add(box(w-.9-n*.52,.09,.06,.03,glow(OR,2.6),w/2-.3-(w-.9-n*.52)/2,.12,d/2+.06));
+ for(let i=0;i<n;i++){const x=-w/2+.55+i*.52;g.add(box(.42,h-.46,.1,.05,graph,x,0,d/2+.05));g.add(box(.26,.05,.05,.02,metal,x,-.12,d/2+.11));g.add(ball(.035,glow(i%3==1?'#ffffff':OR,D?1.4:3),x,.14,d/2+.12))}
+ g.add(box(w-.9-n*.52,.09,.06,.03,glow(OR,D?1.2:2.6),w/2-.3-(w-.9-n*.52)/2,.12,d/2+.06));
  for(let i=0;i<5;i++)g.add(box((w-.9-n*.52)*.8,.03,.04,.012,metal,w/2-.3-(w-.9-n*.52)/2,-.06-i*.07,d/2+.05));return g}
 function site(kind){const c=document.createElement('canvas');c.width=1200;c.height=860;const x=c.getContext('2d');const R=(a,b,w,h,f,r=0)=>{x.fillStyle=f;x.beginPath();x.roundRect(a,b,w,h,r);x.fill()};const t=(s,a,b,z,f,w=800)=>{x.fillStyle=f;x.font=`${w} ${z}px SG`;x.fillText(s,a,b)};const C=(a,b,r,f)=>{x.fillStyle=f;x.beginPath();x.arc(a,b,r,0,7);x.fill()};
  const P={bakery:['#fff4e6','#5a2412'],salon:['#0f5b4f','#eafff6'],studio:['#ffd1dc','#6a1036'],market:['#e9f3c9','#1f3d12'],tour:['#12304f','#fff3dc']}[kind];R(0,0,1200,860,P[0]);
@@ -20,8 +20,8 @@ function site(kind){const c=document.createElement('canvas');c.width=1200;c.heig
  if(kind=='market'){t('Green Basket',60,130,46,P[1]);['Shop','Delivery'].forEach((s,i)=>t(s,860+i*140,126,30,P[1],600));t('Picked today.',60,320,120,P[1],900);['#e4572e','#f2b134','#5a9a3c','#8c4a8f'].forEach((f,i)=>{R(60+i*272,420,250,300,'#fff',28);C(185+i*272,545,78,f);x.fillStyle='#2f6b22';x.beginPath();x.ellipse(200+i*272,462,34,13,-.5,0,7);x.fill();R(100+i*272,660,170,26,'#d7e5b3',13)})}
  if(kind=='tour'){R(0,0,1200,860,'#1c4a73');C(860,330,130,'#ffb347');x.fillStyle='#2f6f8f';x.beginPath();x.moveTo(0,700);x.lineTo(330,360);x.lineTo(620,700);x.fill();x.fillStyle='#173a57';x.beginPath();x.moveTo(300,760);x.lineTo(720,330);x.lineTo(1200,760);x.fill();R(0,690,1200,170,'#0e2438');t('Ridge & Coast',60,130,46,P[1]);t('Trips',900,126,30,P[1],600);t('Contact',1010,126,30,P[1],600);t('Walk further',60,300,104,P[1],900);R(60,730,290,84,OR,42);t('See trips',122,784,34,'#1b1413',700)}
  const tx=new T.CanvasTexture(c);tx.colorSpace=T.SRGBColorSpace;tx.anisotropy=8;return tx}
-function browser(kind,w=3.6){const g=new T.Group(),h=w*.8;g.add(box(w,h,.16,.12,mat('#fff',{roughness:.3})));const p=new T.Mesh(new T.PlaneGeometry(w-.16,(w-.16)*.7167),new T.MeshBasicMaterial({map:site(kind),toneMapped:false,color:'#f4f0ee'}));p.position.set(0,-(h-.16-(w-.16)*.7167)/2-0+.0,.085);g.add(p);
- ['#f78536','#ffc83d','#d8cdc8'].forEach((c,i)=>{const b=new T.Mesh(new T.CircleGeometry(.05*w/3.6,24),new T.MeshBasicMaterial({color:c}));b.position.set(-w/2+.2+i*.17,h/2-.16,.086);g.add(b)});return g}
+function browser(kind,w=3.6){const g=new T.Group(),h=w*.8;g.add(box(w,h,.16,.12,mat('#fff',{roughness:.3})));const p=new T.Mesh(new T.PlaneGeometry(w-.16,(w-.16)*.7167),new T.MeshBasicMaterial({map:site(kind),toneMapped:false,color:'#f1f4fa'}));p.position.set(0,-(h-.16-(w-.16)*.7167)/2-0+.0,.085);g.add(p);
+ [OR,BL,'#cbd6ec'].forEach((c,i)=>{const b=new T.Mesh(new T.CircleGeometry(.05*w/3.6,24),new T.MeshBasicMaterial({color:c}));b.position.set(-w/2+.2+i*.17,h/2-.16,.086);g.add(b)});return g}
 function cloud(m){const g=new T.Group();[[1.5,0,0,0],[1.25,-1.9,-.25,.2],[1.05,-3.2,-.55,.1],[1.3,1.9,-.2,.1],[1,3.2,-.55,.2],[1.15,.9,-.45,1.2],[1.1,-1,-.5,1.3],[.8,2.5,-.8,1.1],[.75,-2.6,-.85,1.1],[.95,0,-.8,1.9]].forEach(a=>g.add(ball(a[0],m,a[1],a[2],a[3])));return g}
 function lock(){const g=new T.Group(),m=mat('#ffd08a',{metalness:.25,roughness:.25});g.add(box(1.1,.9,.45,.16,m));const s=new T.Mesh(new T.TorusGeometry(.34,.1,24,48,Math.PI),mat('#fff3e6',{metalness:.5,roughness:.2}));s.position.y=.5;s.castShadow=true;g.add(s);g.add(ball(.11,face,0,.04,.2));g.add(box(.09,.26,.06,.03,face,0,-.1,.22));return g}
 

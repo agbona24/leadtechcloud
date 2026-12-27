@@ -3,6 +3,33 @@ document.querySelectorAll('[data-nojs]').forEach((el) => { el.hidden = true; });
 document.querySelectorAll('[data-submit]').forEach((el) => el.addEventListener('change', () => el.form.requestSubmit()));
 document.querySelector('form[data-auto]')?.submit();
 
+// Day and night themes. The page head sets the theme first, so nothing flashes.
+const root = document.documentElement;
+document.querySelectorAll('[data-theme-switch]').forEach((button) => {
+  const show = () => button.setAttribute('aria-pressed', root.dataset.theme === 'night');
+  const set = (theme) => {
+    root.dataset.theme = theme;
+    show();
+    dispatchEvent(new Event('themechange'));
+  };
+  show();
+  button.hidden = false;
+  button.addEventListener('click', () => {
+    const theme = root.dataset.theme === 'night' ? 'day' : 'night';
+    try { localStorage.setItem('theme', theme); } catch {}
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return set(theme);
+    // The new theme spreads out from the button.
+    const box = button.getBoundingClientRect();
+    root.style.setProperty('--x', `${box.x + box.width / 2}px`);
+    root.style.setProperty('--y', `${box.y + box.height / 2}px`);
+    document.startViewTransition(() => set(theme));
+  });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+    try { if (localStorage.getItem('theme')) return; } catch {}
+    set(e.matches ? 'night' : 'day');
+  });
+});
+
 // Films: pre-rendered frames that follow the scroll position.
 const films = matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData ? [] : document.querySelectorAll('[data-film]');
 films.forEach((film) => {
@@ -31,11 +58,13 @@ films.forEach((film) => {
     drawn = null;
     // Every 8th frame first, so the film can be scrubbed early, then the gaps.
     const queue = [8, 4, 2, 1].flatMap((step) => [...mine.keys()].filter((i) => i % step === 0 && (step === 8 || i % (step * 2))));
+    // Start with the frame on screen, so a change of theme shows at once.
+    queue.unshift(Math.round(Math.max(0, now) * (set.count - 1)));
     const next = () => {
       const i = queue.shift();
       if (i === undefined || frames !== mine) return;
       const img = new Image();
-      img.src = `${film.dataset.film}/${set.dir}/${String(i).padStart(3, '0')}.webp`;
+      img.src = `${film.dataset.film}/${root.dataset.theme}/${set.dir}/${String(i).padStart(3, '0')}.webp`;
       img.decode().then(() => { img.ready = true; mine[i] = img; }, () => {}).finally(() => { paint(); next(); });
     };
     for (let n = 0; n < 6; n++) next();
@@ -87,6 +116,7 @@ films.forEach((film) => {
   addEventListener('scroll', wake, { passive: true });
   addEventListener('resize', resize);
   portrait.addEventListener('change', load);
+  addEventListener('themechange', load);
 });
 // Films make the page taller, so jump links need a second look.
 if (films.length && location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();

@@ -10,6 +10,8 @@ app="$work/leadtechcloud-app"; web="$work/website-files"
 mkdir -p "$app" "$web" dist
 git archive HEAD | tar -x -C "$app"
 cp .env.example "$app/.env"
+# Give every package its own page cache, so an update never shows pages compiled from older files.
+printf "<?php\n\nreturn ['compiled' => storage_path('framework/views/%s')];\n" "$(git rev-parse --short HEAD)" > "$app/config/view.php"
 (
   cd "$app"
   sed -i -E 's/^APP_ENV=.*/APP_ENV=production/; s/^APP_DEBUG=.*/APP_DEBUG=false/; s#^APP_URL=.*#APP_URL=http://your-domain.com#; s/^(SESSION_DRIVER|CACHE_STORE)=.*/\1=file/; s/^LOG_LEVEL=.*/LOG_LEVEL=warning/' .env

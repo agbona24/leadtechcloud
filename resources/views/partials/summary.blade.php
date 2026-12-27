@@ -23,4 +23,5 @@
     @endif
   </dl>
   @if ($cart['due_now'] > 0)<p class="small">You see the final amount, including any tax, before you pay.</p>@endif
+  <div class="seals">@if (($cart['plan']['type'] ?? '') === 'hosting')<x-seal kind="money" />@endif<x-seal kind="uptime" /><x-seal kind="support" /></div>
 </aside>

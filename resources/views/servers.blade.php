@@ -3,8 +3,8 @@
 @section('title', $title)
 @section('description', $line)
 @section('content')
-<section class="hero">
-  <img src="{{ asset("img/$image-hero.webp") }}" alt="" fetchpriority="high">
+<section class="hero solo">
+  <x-themed :wide="'img/%s/'.$image.'-hero.webp'" />
   <div class="shade"></div>
   <div class="band"><h1 class="big">{{ $title }}</h1><p>{{ $line }}</p></div>
 </section>
@@ -34,6 +34,10 @@
 @empty
 <section class="band"><p class="empty">None are available right now. <a href="{{ route('home') }}#plans">See our hosting plans</a>.</p></section>
 @endforelse
+@include("servers-info.$kind")
+<section class="band">
+  <div class="pledge"><x-seal kind="uptime" /><x-seal kind="support" /><div><h2>Guaranteed, day and night</h2><p>You get 99.9% network uptime and a reply to every support ticket within one hour. <a href="{{ route('legal', 'service-levels') }}">Read the guarantees</a></p></div></div>
+</section>
 <section class="band others">
   <h2>Other ways to host</h2>
   <p><a href="{{ route('home') }}#plans">Cloud hosting</a>@foreach (\App\Http\Controllers\StoreController::SERVERS as $slug => $s)@if ($slug !== $kind)<a href="{{ route('servers', $slug) }}">{{ $s['title'] }}</a>@endif @endforeach</p>
