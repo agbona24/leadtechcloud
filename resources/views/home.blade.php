@@ -19,7 +19,7 @@
       <h2 class="big">Safe while you sleep</h2>
       <p>Your files are backed up every day, and technical support answers around the clock.</p>
     </div>
-    <div class="chapter" data-from=".45" data-to=".64">
+    <div class="chapter" data-from=".44" data-to=".59">
       <h2 class="big">Build the site you pictured</h2>
       <p>Start from a free template, or install WordPress in one click.</p>
     </div>
@@ -82,7 +82,7 @@
 <section class="film tour" data-film="{{ asset('tour') }}" data-frames="96,64" aria-labelledby="included">
   <h2 class="sr" id="included">Included with every plan</h2>
   <div class="stage">
-    <picture><source media="(max-aspect-ratio: 4/5)" srcset="{{ asset('tour/m/014.webp') }}"><img src="{{ asset('tour/d/021.webp') }}" alt="" loading="lazy"></picture>
+    <picture><source media="(max-aspect-ratio: 4/5)" srcset="{{ asset('tour/m/012.webp') }}"><img src="{{ asset('tour/d/018.webp') }}" alt="" loading="lazy"></picture>
     <canvas aria-hidden="true"></canvas>
     <div class="shade"></div>
     <div class="chapter" data-from="-1" data-to=".22">

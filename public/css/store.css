@@ -45,6 +45,8 @@ label{font-weight:600}.check{display:flex;gap:10px;align-items:flex-start;font-w
 .opening{min-height:100svh;display:flex;flex-direction:column;justify-content:flex-end;max-width:none}
 .opening h1{font-size:clamp(46px,9.200vw,164px);font-weight:900;line-height:.9;letter-spacing:-.05em;margin-bottom:.25em}
 .opening>div{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px 48px;align-items:center}.opening p{margin:0}
+h1 i{font-style:normal}
+.tour:not(.live) .stage>picture img{position:static;height:clamp(280px,56vw,80svh);object-position:50% 28%}.tour:not(.live) .shade{display:none}
 .live{height:620vh}.live .stage{position:sticky;top:0;height:100vh;height:100svh}
 .live canvas{display:block;transform:scale(1.03)}
 .live .chapter{position:absolute;inset:auto 0 0;padding-bottom:clamp(36px,7vh,84px);will-change:opacity,transform}

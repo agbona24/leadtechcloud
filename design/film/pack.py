@@ -8,7 +8,7 @@ DIRS = {'D': ('film/d', 48), 'M': ('film/m', 44), 'TD': ('tour/d', 55), 'TM': ('
 def frame(p):
     d, n = p.split('/')
     out, q = DIRS[d]
-    still = n == '000.webp' or p in ('TD/021.webp', 'TM/014.webp')
+    still = n == '000.webp' or p in ('TD/018.webp', 'TM/012.webp')
     Image.open(p).convert('RGB').save(f'{OUT}{out}/{n}', 'WEBP', quality=76 if still else q, method=5)
 
 if __name__ == '__main__':
@@ -21,5 +21,5 @@ if __name__ == '__main__':
     files = [p for d in DIRS for p in glob.glob(d + '/*.webp')]
     if len(files) == 120 + 72 + 96 + 64:
         Pool(4).map(frame, files)
-        Image.open('D/066.webp').convert('RGB').save(OUT + 'film/end.webp', 'WEBP', quality=78)
+        Image.open('D/106.webp').convert('RGB').save(OUT + 'film/end.webp', 'WEBP', quality=78)
     print(len(files))
