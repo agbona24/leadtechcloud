@@ -5,6 +5,9 @@
 
     RewriteEngine On
 
+    # Never serve the application folder, for hosts where it has to sit in here
+    RewriteRule ^leadtechcloud-app(/|$) - [F,NC]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

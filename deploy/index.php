@@ -4,10 +4,11 @@ use Illuminate\Http\Request;
 
 define('LARAVEL_START', microtime(true));
 
-// The application lives outside this public folder so that .env can't be downloaded.
+// The application is safest outside this public folder. Some hosts only let PHP read inside it,
+// so it can also sit here, where the .htaccess files stop browsers from opening it.
 $home = null;
-foreach ([dirname(__DIR__), dirname(__DIR__, 2)] as $folder) {
-    if (is_file("$folder/leadtechcloud-app/bootstrap/app.php")) {
+foreach ([dirname(__DIR__), dirname(__DIR__, 2), __DIR__] as $folder) {
+    if (@is_file("$folder/leadtechcloud-app/bootstrap/app.php")) {
         $home = "$folder/leadtechcloud-app";
         break;
     }
@@ -18,7 +19,7 @@ $problem = null;
 if (PHP_VERSION_ID < 80300) {
     $problem = 'This site needs PHP 8.3 or newer. This server is using PHP '.PHP_VERSION.'.';
 } elseif ($home === null) {
-    $problem = 'The leadtechcloud-app folder was not found. Upload it next to this website folder, not inside it.';
+    $problem = 'The leadtechcloud-app folder was not found. Put it next to this website folder, or inside it if your host does not allow that.';
 } elseif (! is_file("$home/.env")) {
     $problem = 'The .env file is missing from the leadtechcloud-app folder.';
 } elseif (! is_writable("$home/storage/framework/sessions")) {

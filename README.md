@@ -39,7 +39,7 @@ No SSH or Composer is needed on the server. Run `bin/package` on your computer t
 
 1. In Hepsia, set PHP to 8.3 or newer.
 2. Upload and extract the zip somewhere outside your website folder.
-3. Put `leadtechcloud-app` **next to** your domain's folder, never inside it. It holds your password.
+3. Put `leadtechcloud-app` **next to** your domain's folder, never inside it. It holds your password. If the site then says the folder was not found, your host limits PHP to the website folder: move it inside, and check that `https://your-domain/leadtechcloud-app/composer.json` is refused before adding your password.
 4. Move everything inside `website-files`, including the hidden `.htaccess`, into your domain's folder. Remove any default `index.html`.
 5. Open your domain. If something is missing, the page says what.
 6. Edit `leadtechcloud-app/.env` with the settings above. Set `APP_URL` to `https://your-domain` once SSL works.
