@@ -63,6 +63,8 @@ If you run `php artisan config:cache`, run it again after every `.env` change.
 - `app/Store/Cart.php`: the basket. Prices are looked up again on every page.
 - `app/Store/PlaceOrder.php`: sends the order and gets the next page.
 
+- `public/film`: the opening film as still frames, 120 for wide screens (`d`) and 72 for phones (`m`). `public/js/store.js` plays them as the visitor scrolls. The 3D scene they were rendered from is in `design/film`.
+
 Things to know:
 
 - The `orders` table records orders accepted by ResellersPanel. The API sends no payment confirmation, so `returned` means the customer came back, **not** that they paid. Use the Reseller Control Panel for paid orders.

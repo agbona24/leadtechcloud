@@ -1,7 +1,7 @@
 @extends('layout')
 @section('title', $query ? "Search results for $query" : 'Domain names')
 @section('content')
-<section class="band blue slim">
+<section class="band aisle">
   <h1>{{ $query ? 'Domain search' : 'Find your domain name' }}</h1>
   @include('partials.search')
 </section>

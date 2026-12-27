@@ -21,7 +21,7 @@ cp .env.example "$app/.env"
 )
 mv "$app"/public/* "$app"/public/.htaccess "$web/"
 cp "$app/deploy/index.php" "$web/index.php"
-rm -rf "$app"/{public,tests,deploy,bin,phpunit.xml,.gitattributes,.editorconfig}
+rm -rf "$app"/{public,tests,deploy,design,bin,phpunit.xml,.gitattributes,.editorconfig}
 printf 'Require all denied\n' > "$app/.htaccess"
 [ "${1:-}" = "--update" ] && rm -rf "$app/.env" "$app/database/database.sqlite" "$app/storage"
 rm -f "dist/$name.zip"
